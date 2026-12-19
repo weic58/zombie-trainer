@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Zombie Trainer</title>
+  <title>Shoot Zombie 無限版</title>
   <link rel="apple-touch-icon" href="icon.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="Zombie Trainer" />
+  <meta name="apple-mobile-web-app-title" content="Shoot Zombie" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     * {
@@ -42,9 +42,9 @@
 
     /* 沒打到時的殭屍上下跳動動畫（時間由 CSS 變數控制） */
     @keyframes zombieJump {
-      0%   { transform: translate(-50%, 0) scale(1.03); }
-      50%  { transform: translate(-50%, -42px) scale(1.06); }
-      100% { transform: translate(-50%, 0) scale(1.03); }
+      0%   { transform: translate3d(-50%, var(--base-y, -12px), 0) scale(1.03); }
+      50%  { transform: translate3d(-50%, calc(var(--base-y, -12px) - 42px), 0) scale(1.06); }
+      100% { transform: translate3d(-50%, var(--base-y, -12px), 0) scale(1.03); }
     }
     .zombie-miss-jump {
       animation: zombieJump var(--jump-duration, 0.8s) cubic-bezier(0.28, 0.84, 0.42, 1) !important;
@@ -149,7 +149,7 @@
           <div id="score-display" class="text-4xl leading-none font-black text-white tabular-nums">0</div>
           <div id="timer-display" class="text-xs font-black text-[#e865ff] tracking-wide tabular-nums mt-1">30.0s</div>
         </div>
-        <!-- 即時每秒擊殺數（CPS）與最高紀錄 -->
+        <!-- 即時每秒擊殺數（CPS）與單局最高紀錄 -->
         <div class="bg-[#1b1815]/90 border-[2px] border-[#8b5a2b] rounded-lg px-2.5 py-0.5 text-center shadow flex flex-col leading-tight">
           <span id="cps-display" class="text-xs font-black text-[#fff176] tracking-wide tabular-nums">0.0 /s</span>
           <span id="max-cps-display" class="text-[10px] font-bold text-[#c77dff] tracking-wide tabular-nums">MAX 0.0</span>
@@ -327,6 +327,11 @@
     <div id="pause-overlay" class="hidden absolute inset-0 z-40 bg-black/65 backdrop-blur-sm flex items-center justify-center p-6">
       <div class="bg-[#231d0c] border-[4px] border-[#8b5a2b] rounded-2xl px-8 py-6 flex flex-col items-center gap-4 shadow-2xl w-full max-w-[300px]">
         <div class="text-2xl font-black text-white tracking-widest">PAUSED</div>
+        <!-- 歷史最高 CPS -->
+        <div class="w-full bg-[#1b1815]/90 border border-[#8b5a2b]/70 rounded-xl px-3 py-1.5 flex items-center justify-between text-xs font-bold">
+          <span class="text-white/70">歷史最高 CPS</span>
+          <span id="history-max-cps-display" class="text-[#c77dff] font-black tabular-nums">0.0 /s</span>
+        </div>
         <!-- 模式切換 -->
         <div class="w-full grid grid-cols-3 gap-1.5">
           <button id="mode-timed-btn" class="py-2 rounded-xl font-black text-xs border-[2px] border-black transition">限時 30秒</button>
@@ -380,6 +385,7 @@
         </div>
         <div class="w-full flex gap-2 justify-center">
           <button id="pause-restart-btn" class="px-5 py-3 rounded-xl bg-[#4c1d95] text-white font-black text-base border-[3px] border-black shadow active:scale-95 transition">重玩</button>
+          <button id="pause-stats-btn" class="hidden px-4 py-3 rounded-xl bg-[#1b1815] text-[#fff176] font-black text-sm border-[3px] border-black shadow active:scale-95 transition">數據</button>
           <button id="resume-btn" class="px-8 py-3 rounded-xl bg-[#e865ff] text-black font-black text-lg border-[3px] border-black shadow active:scale-95 transition">繼續</button>
         </div>
       </div>
@@ -401,41 +407,44 @@
       return ZOMBIE_PALETTES[idx];
     }
 
-    // ---------- SVG 縫線殭屍產生器（支援動態換色） ----------
+    // ---------- SVG 縫線殭屍產生器（頭部放大、比例更貼近原版） ----------
     function createZombieSVG(palette = getCurrentPalette()) {
       return `
-        <svg viewBox="0 0 110 132" class="w-full h-full drop-shadow-[0_6px_6px_rgba(0,0,0,0.5)]">
-          <!-- 耳朵 -->
-          <ellipse cx="18" cy="52" rx="8.5" ry="11.5" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="3.8"/>
-          <ellipse cx="92" cy="52" rx="8.5" ry="11.5" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="3.8"/>
+        <svg viewBox="0 0 110 132" class="w-full h-full">
           <!-- 雙腳 -->
           <ellipse cx="42" cy="119" rx="10.5" ry="6.2" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="3.8"/>
           <ellipse cx="68" cy="119" rx="10.5" ry="6.2" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="3.8"/>
           <!-- 短褲與身體 -->
-          <path d="M32 82 L78 82 L74 114 L58 114 L55 103 L52 114 L36 114 Z" fill="${palette.dark}" stroke="#0a0a0a" stroke-width="3.8" stroke-linejoin="round"/>
-          <!-- 頭 -->
-          <ellipse cx="55" cy="52" rx="35.5" ry="34.5" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="4.2"/>
-          <!-- 頭髮 -->
-          <path d="M21 44 C20 17, 90 17, 89 44 C82 31, 70 30, 62 38 C53 29, 41 32, 33 41 C28 36, 23 39, 21 44 Z" fill="${palette.dark}" stroke="#0a0a0a" stroke-width="3.8" stroke-linejoin="round"/>
-          <!-- 亂線眼（左） -->
-          <circle cx="39" cy="48" r="10.8" fill="#0d0d0d" fill-opacity="0.18" stroke="#0a0a0a" stroke-width="2.6"/>
-          <path d="M31 46 C36 39, 46 42, 43 52 C39 58, 30 51, 35 43 C42 38, 49 48, 39 56 C32 54, 34 41, 44 45" fill="none" stroke="#050505" stroke-width="2.2"/>
-          <!-- 亂線眼（右） -->
-          <circle cx="71" cy="48" r="10.8" fill="#0d0d0d" fill-opacity="0.18" stroke="#0a0a0a" stroke-width="2.6"/>
-          <path d="M63 46 C68 39, 78 42, 75 52 C71 58, 62 51, 67 43 C74 38, 81 48, 71 56 C64 54, 66 41, 76 45" fill="none" stroke="#050505" stroke-width="2.2"/>
-          <!-- 鼻子 -->
-          <ellipse cx="55" cy="56" rx="4.6" ry="3.3" fill="${palette.nose}" stroke="#0a0a0a" stroke-width="2.3"/>
-          <!-- 縫線嘴 -->
-          <path d="M36 72 Q55 62 74 72" fill="none" stroke="#0a0a0a" stroke-width="3.6" stroke-linecap="round"/>
-          <line x1="41" y1="66" x2="42" y2="75" stroke="#0a0a0a" stroke-width="2.6" stroke-linecap="round"/>
-          <line x1="48" y1="63" x2="49" y2="72" stroke="#0a0a0a" stroke-width="2.6" stroke-linecap="round"/>
-          <line x1="55" y1="62" x2="55" y2="71" stroke="#0a0a0a" stroke-width="2.6" stroke-linecap="round"/>
-          <line x1="62" y1="63" x2="61" y2="72" stroke="#0a0a0a" stroke-width="2.6" stroke-linecap="round"/>
-          <line x1="69" y1="66" x2="68" y2="75" stroke="#0a0a0a" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M32 84 L78 84 L74 114 L58 114 L55 103 L52 114 L36 114 Z" fill="${palette.dark}" stroke="#0a0a0a" stroke-width="3.8" stroke-linejoin="round"/>
+          <!-- 放大頭部與五官群組 -->
+          <g transform="translate(55 48) scale(1.13) translate(-55 -50)">
+            <!-- 耳朵 -->
+            <ellipse cx="18" cy="52" rx="8.5" ry="11.5" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="3.6"/>
+            <ellipse cx="92" cy="52" rx="8.5" ry="11.5" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="3.6"/>
+            <!-- 頭 -->
+            <ellipse cx="55" cy="52" rx="36" ry="35" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="4.0"/>
+            <!-- 頭髮 -->
+            <path d="M20 44 C19 16, 91 16, 90 44 C82 31, 70 30, 62 38 C53 29, 41 32, 33 41 C28 36, 23 39, 20 44 Z" fill="${palette.dark}" stroke="#0a0a0a" stroke-width="3.6" stroke-linejoin="round"/>
+            <!-- 亂線眼（左） -->
+            <circle cx="39" cy="48" r="10.8" fill="#0d0d0d" fill-opacity="0.18" stroke="#0a0a0a" stroke-width="2.5"/>
+            <path d="M31 46 C36 39, 46 42, 43 52 C39 58, 30 51, 35 43 C42 38, 49 48, 39 56 C32 54, 34 41, 44 45" fill="none" stroke="#050505" stroke-width="2.1"/>
+            <!-- 亂線眼（右） -->
+            <circle cx="71" cy="48" r="10.8" fill="#0d0d0d" fill-opacity="0.18" stroke="#0a0a0a" stroke-width="2.5"/>
+            <path d="M63 46 C68 39, 78 42, 75 52 C71 58, 62 51, 67 43 C74 38, 81 48, 71 56 C64 54, 66 41, 76 45" fill="none" stroke="#050505" stroke-width="2.1"/>
+            <!-- 鼻子 -->
+            <ellipse cx="55" cy="56" rx="4.6" ry="3.3" fill="${palette.nose}" stroke="#0a0a0a" stroke-width="2.2"/>
+            <!-- 縫線嘴 -->
+            <path d="M36 72 Q55 62 74 72" fill="none" stroke="#0a0a0a" stroke-width="3.4" stroke-linecap="round"/>
+            <line x1="41" y1="66" x2="42" y2="75" stroke="#0a0a0a" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="48" y1="63" x2="49" y2="72" stroke="#0a0a0a" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="55" y1="62" x2="55" y2="71" stroke="#0a0a0a" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="62" y1="63" x2="61" y2="72" stroke="#0a0a0a" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="69" y1="66" x2="68" y2="75" stroke="#0a0a0a" stroke-width="2.5" stroke-linecap="round"/>
+          </g>
           <!-- 下垂雙手（左） -->
-          <path d="M33 78 C20 77, 13 84, 14 93 C15 96, 18 95, 19 91 C20 99, 25 101, 27 94 C29 101, 35 100, 36 92 C39 95, 44 92, 43 85 C42 79, 38 78, 33 78 Z" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="3.4" stroke-linejoin="round"/>
+          <path d="M33 80 C20 79, 13 86, 14 95 C15 98, 18 97, 19 93 C20 101, 25 103, 27 96 C29 103, 35 102, 36 94 C39 97, 44 94, 43 87 C42 81, 38 80, 33 80 Z" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="3.4" stroke-linejoin="round"/>
           <!-- 下垂雙手（右） -->
-          <path d="M77 78 C90 77, 97 84, 96 93 C95 96, 92 95, 91 91 C90 99, 85 101, 83 94 C81 101, 75 100, 74 92 C71 95, 66 92, 67 85 C68 79, 72 78, 77 78 Z" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="3.4" stroke-linejoin="round"/>
+          <path d="M77 80 C90 79, 97 86, 96 95 C95 98, 92 97, 91 93 C90 101, 85 103, 83 96 C81 103, 75 102, 74 94 C71 97, 66 94, 67 87 C68 81, 72 80, 77 80 Z" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="3.4" stroke-linejoin="round"/>
         </svg>
       `;
     }
@@ -495,12 +504,13 @@
     const TIMED_SECONDS = 30;
 
     let state = "playing"; // countdown | playing | paused | gameover
-    let gameMode = localStorage.getItem(MODE_KEY) || "timed"; // timed | practice（預設限時 30 秒）
+    let gameMode = localStorage.getItem(MODE_KEY) || "timed"; // timed | practice | demo
     let score = 0;
     let bestScore = Number(localStorage.getItem(BEST_KEY) || "0");
-    let maxCPS = Number(localStorage.getItem(MAX_CPS_KEY) || "0");
-    let queue = []; // queue[0] 是最底下（下一發要射的軌道 0/1/2）
-    let spawnedCount = 0; // 已生成的殭屍總數，用來決定新殭屍的顏色
+    let historyMaxCPS = Number(localStorage.getItem(MAX_CPS_KEY) || "0");
+    let sessionMaxCPS = 0;
+    let queue = [];
+    let spawnedCount = 0;
     let missLock = false;
     let missCount = 0;
     let estScore = 0;
@@ -511,12 +521,15 @@
     let colorChangeStep = Number(localStorage.getItem("shoot_zombie_color_step") || "50");
     let demoCPS = Number(localStorage.getItem("shoot_zombie_demo_cps") || "5");
     let demoTimerId = null;
-    let hitTimestamps = []; // 記錄最近 1 秒內的擊殺時間，用於計算 CPS
-    let cpsBuckets = new Array(TIMED_SECONDS).fill(0); // 記錄限時模式每一秒的擊殺數，用於畫折線圖
+    let demoNextShotMs = 0;
+    let hitTimestamps = [];
+    let cpsBuckets = new Array(TIMED_SECONDS).fill(0);
+    let practiceBuckets = [];
     let timeRemaining = TIMED_SECONDS;
     let practiceElapsed = 0;
     let lastTickMs = 0;
     let countdownTimerId = null;
+    let viewingPracticeStats = false;
 
     const shellEl = document.getElementById("game-shell");
     const playfieldEl = document.getElementById("playfield");
@@ -526,11 +539,13 @@
     const timerEl = document.getElementById("timer-display");
     const cpsEl = document.getElementById("cps-display");
     const maxCpsEl = document.getElementById("max-cps-display");
+    const historyMaxCpsEl = document.getElementById("history-max-cps-display");
     const bestEl = document.getElementById("best-display");
     const pauseBtn = document.getElementById("pause-btn");
     const pauseOverlay = document.getElementById("pause-overlay");
     const resumeBtn = document.getElementById("resume-btn");
     const pauseRestartBtn = document.getElementById("pause-restart-btn");
+    const pauseStatsBtn = document.getElementById("pause-stats-btn");
     const modeTimedBtn = document.getElementById("mode-timed-btn");
     const modePracticeBtn = document.getElementById("mode-practice-btn");
     const modeDemoBtn = document.getElementById("mode-demo-btn");
@@ -558,7 +573,7 @@
     const colorStepLabel = document.getElementById("color-step-label");
     const shootBtns = document.querySelectorAll(".shoot-btn");
     const laneHitZones = document.querySelectorAll(".lane-hit-zone");
-    const SCORE_CURVE_EXP = 4.59; // 統一平滑曲線指數：3*step ≈ 32,000，3.5*step = 65,000
+    const SCORE_CURVE_EXP = 4.59;
 
     function calculateOriginalScore(kills) {
       if (kills <= 0) return 0;
@@ -643,15 +658,18 @@
 
     function stopDemoLoop() {
       if (demoTimerId) {
-        clearInterval(demoTimerId);
+        clearTimeout(demoTimerId);
         demoTimerId = null;
       }
     }
 
-    function startDemoLoop() {
-      stopDemoLoop();
-      const intervalMs = Math.max(40, Math.round(1000 / Math.max(1, demoCPS)));
-      demoTimerId = setInterval(() => {
+    // 精準累加目標時間，避免 setInterval 漂移造成 CPS 折線圖規律凹谷
+    function scheduleNextDemoShot() {
+      if (state !== "playing" || gameMode !== "demo") return;
+      const intervalMs = 1000 / Math.max(1, demoCPS);
+      demoNextShotMs += intervalMs;
+      const delay = Math.max(0, demoNextShotMs - performance.now());
+      demoTimerId = setTimeout(() => {
         if (state !== "playing" || gameMode !== "demo") return;
         const lane = queue[0]?.lane ?? 0;
         const btn = shootBtns[lane];
@@ -660,22 +678,35 @@
           setTimeout(() => btn.classList.remove("is-pressed"), Math.min(70, intervalMs * 0.45));
         }
         handleShoot(lane, true);
-      }, intervalMs);
+        scheduleNextDemoShot();
+      }, delay);
+    }
+
+    function startDemoLoop() {
+      stopDemoLoop();
+      demoNextShotMs = performance.now();
+      scheduleNextDemoShot();
     }
 
     function updateCPS() {
       const now = performance.now();
       hitTimestamps = hitTimestamps.filter((t) => now - t <= 1000);
       const currentCPS = hitTimestamps.length;
-      if (currentCPS > maxCPS) {
-        maxCPS = currentCPS;
-        localStorage.setItem(MAX_CPS_KEY, String(maxCPS));
+      if (currentCPS > sessionMaxCPS) {
+        sessionMaxCPS = currentCPS;
+      }
+      if (currentCPS > historyMaxCPS) {
+        historyMaxCPS = currentCPS;
+        localStorage.setItem(MAX_CPS_KEY, String(historyMaxCPS));
       }
       if (cpsEl) {
         cpsEl.textContent = `${currentCPS.toFixed(1)} /s`;
       }
       if (maxCpsEl) {
-        maxCpsEl.textContent = `MAX ${maxCPS.toFixed(1)}`;
+        maxCpsEl.textContent = `MAX ${sessionMaxCPS.toFixed(1)}`;
+      }
+      if (historyMaxCpsEl) {
+        historyMaxCpsEl.textContent = `${historyMaxCPS.toFixed(1)} /s`;
       }
     }
 
@@ -685,13 +716,15 @@
 
     function createZombieItem() {
       const palette = ZOMBIE_PALETTES[Math.floor(spawnedCount / colorChangeStep) % ZOMBIE_PALETTES.length];
+      const id = spawnedCount;
       spawnedCount += 1;
-      return { lane: randomLane(), palette };
+      return { id, lane: randomLane(), palette };
     }
 
     function initQueue() {
       queue = [];
       spawnedCount = 0;
+      zombieLayerEl.innerHTML = "";
       for (let i = 0; i < VISIBLE_ROWS + 2; i++) {
         queue.push(createZombieItem());
       }
@@ -699,38 +732,71 @@
 
     function getRowBottomPx(rowIndex) {
       const size = getZombieSize();
-      const step = Math.round(size * 0.98);
-      return 12 + rowIndex * step;
+      const step = Math.round(size * 0.68);
+      return 4 + rowIndex * step;
     }
 
     function getZombieSize() {
       const w = playfieldEl.clientWidth || 380;
       const h = playfieldEl.clientHeight || 500;
-      const maxByWidth = w / 2.45;
-      const maxByHeight = h / 3.45;
-      return Math.max(106, Math.min(156, Math.min(maxByWidth, maxByHeight)));
+      const maxByWidth = w / 2.0;
+      const maxByHeight = h / 2.8;
+      return Math.max(122, Math.min(192, Math.min(maxByWidth, maxByHeight)));
     }
 
-    function renderQueue() {
+    function renderQueue(animate = true) {
       const size = getZombieSize();
       const laneCenters = ["16.666%", "50%", "83.333%"];
-      zombieLayerEl.innerHTML = "";
+      const visibleSlice = queue.slice(0, VISIBLE_ROWS);
+      const activeIds = new Set(visibleSlice.map((item) => String(item.id)));
 
-      for (let i = 0; i < Math.min(queue.length, VISIBLE_ROWS); i++) {
-        const item = queue[i];
-        const el = document.createElement("div");
+      zombieLayerEl.querySelectorAll("[data-zombie-id]").forEach((node) => {
+        if (!activeIds.has(node.dataset.zombieId)) {
+          node.remove();
+        }
+      });
+
+      visibleSlice.forEach((item, i) => {
+        let el = zombieLayerEl.querySelector(`[data-zombie-id="${item.id}"]`);
+        const targetBottom = getRowBottomPx(i);
+        const startBottom = animate ? getRowBottomPx(i + 1) : targetBottom;
+        const targetScale = i === 0 ? 1.03 : 1;
+        const isNew = !el;
+
+        if (isNew) {
+          el = document.createElement("div");
+          el.dataset.zombieId = String(item.id);
+          el.style.position = "absolute";
+          el.style.left = laneCenters[item.lane];
+          el.style.bottom = "0px";
+          el.style.width = `${size}px`;
+          el.style.height = `${size * 1.18}px`;
+          el.style.willChange = "transform";
+          el.style.transition = animate ? "transform 0.08s ease-out" : "none";
+          el.style.transform = `translate3d(-50%, ${-startBottom}px, 0) scale(${targetScale})`;
+          el.innerHTML = createZombieSVG(item.palette);
+          zombieLayerEl.appendChild(el);
+        } else {
+          if (!animate) {
+            el.style.left = laneCenters[item.lane];
+            el.style.width = `${size}px`;
+            el.style.height = `${size * 1.18}px`;
+          }
+          el.style.transition = animate ? "transform 0.08s ease-out" : "none";
+        }
+
         el.dataset.row = String(i);
-        el.style.position = "absolute";
-        el.style.left = laneCenters[item.lane];
-        el.style.bottom = `${getRowBottomPx(i)}px`;
-        el.style.width = `${size}px`;
-        el.style.height = `${size * 1.18}px`;
-        el.style.transform = i === 0 ? "translate(-50%, 0) scale(1.03)" : "translate(-50%, 0)";
         el.style.zIndex = String(20 - i);
-        el.style.transition = "bottom 0.08s ease-out";
-        el.innerHTML = createZombieSVG(item.palette);
-        zombieLayerEl.appendChild(el);
-      }
+        el.style.setProperty("--base-y", `${-targetBottom}px`);
+
+        if (isNew && animate) {
+          requestAnimationFrame(() => {
+            el.style.transform = `translate3d(-50%, ${-targetBottom}px, 0) scale(${targetScale})`;
+          });
+        } else {
+          el.style.transform = `translate3d(-50%, ${-targetBottom}px, 0) scale(${targetScale})`;
+        }
+      });
     }
 
     function spawnMuzzleFX(lane) {
@@ -820,8 +886,8 @@
         <text x="${padL - 4}" y="${padT + 5}" text-anchor="end" fill="rgba(255,255,255,0.55)" font-size="9">${peak}</text>
         <text x="${padL - 4}" y="${padT + innerH}" text-anchor="end" fill="rgba(255,255,255,0.55)" font-size="9">0</text>
         <text x="${padL}" y="${h - 3}" text-anchor="start" fill="rgba(255,255,255,0.5)" font-size="9">0s</text>
-        <text x="${padL + innerW / 2}" y="${h - 3}" text-anchor="middle" fill="rgba(255,255,255,0.5)" font-size="9">15s</text>
-        <text x="${padL + innerW}" y="${h - 3}" text-anchor="end" fill="rgba(255,255,255,0.5)" font-size="9">30s</text>
+        <text x="${padL + innerW / 2}" y="${h - 3}" text-anchor="middle" fill="rgba(255,255,255,0.5)" font-size="9">${Math.round(buckets.length / 2)}s</text>
+        <text x="${padL + innerW}" y="${h - 3}" text-anchor="end" fill="rgba(255,255,255,0.5)" font-size="9">${buckets.length}s</text>
         <path d="${areaPath}" fill="rgba(232,101,255,0.22)"/>
         <path d="${linePath}" fill="none" stroke="#e865ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
       `;
@@ -845,7 +911,7 @@
     }
 
     function addEstimatedScore() {
-      // 保留函式名稱相容呼叫，改由分段線性公式統一換算
+      // 保留函式名稱相容呼叫，改由平滑曲線公式統一換算
     }
 
     function generateCoachFeedback(buckets, missCount, lostKills) {
@@ -891,7 +957,7 @@
       updateTimerDisplay();
       const est = calculateOriginalScore(score);
       const avgCps = score / TIMED_SECONDS;
-      const peakCps = Math.max(maxCPS, ...cpsBuckets);
+      const peakCps = Math.max(sessionMaxCPS, ...cpsBuckets);
       const wastedSec = missCount * jumpDurationSec;
       const lostKills = Math.round(wastedSec * avgCps);
       resultScoreEl.textContent = String(score);
@@ -932,15 +998,19 @@
         clearTimeout(restartUnlockTimerId);
         restartUnlockTimerId = null;
       }
+      viewingPracticeStats = false;
       restartBtn.disabled = false;
+      restartBtn.textContent = "再玩一次";
       restartBtn.classList.remove("opacity-50", "pointer-events-none");
       score = 0;
+      sessionMaxCPS = 0;
       missCount = 0;
       estScore = 0;
       combo = 0;
       lastHitMs = 0;
       hitTimestamps = [];
       cpsBuckets = new Array(TIMED_SECONDS).fill(0);
+      practiceBuckets = [];
       missLock = false;
       timeRemaining = TIMED_SECONDS;
       practiceElapsed = 0;
@@ -955,7 +1025,7 @@
       updateHUD();
       updateTimerDisplay();
       updateCPS();
-      renderQueue();
+      renderQueue(false);
 
       if (gameMode === "timed") {
         beginTimedCountdown();
@@ -965,6 +1035,48 @@
           startDemoLoop();
         }
       }
+    }
+
+    function openPracticeStats() {
+      viewingPracticeStats = true;
+      const elapsed = Math.max(1, practiceElapsed);
+      const secCount = Math.max(1, Math.ceil(elapsed));
+      const buckets = [];
+      for (let i = 0; i < secCount; i++) {
+        buckets.push(practiceBuckets[i] || 0);
+      }
+      const avgCps = score / elapsed;
+      const peakCps = Math.max(sessionMaxCPS, ...buckets);
+      const wastedSec = missCount * jumpDurationSec;
+      const lostKills = Math.round(wastedSec * avgCps);
+
+      resultScoreEl.textContent = String(score);
+      if (resultEstScoreEl) {
+        resultEstScoreEl.textContent = calculateOriginalScore(score).toLocaleString();
+      }
+      if (resultAvgCpsEl) {
+        resultAvgCpsEl.textContent = avgCps.toFixed(2);
+      }
+      resultMaxCpsEl.textContent = peakCps.toFixed(1);
+      if (resultMissCountEl) {
+        resultMissCountEl.textContent = String(missCount);
+      }
+      if (resultMissLostEl) {
+        resultMissLostEl.textContent = String(lostKills);
+      }
+      renderCpsChart(buckets);
+      renderTargetRows();
+      if (resultCoachEl) {
+        resultCoachEl.innerHTML = `
+          <div class="text-[#fff176] mb-1">連續練習數據 (${formatPracticeTime(practiceElapsed)})</div>
+          <div>目前平均 <b>${avgCps.toFixed(2)}</b> CPS，按錯 ${missCount} 次（約少打 ${lostKills} 隻）。</div>
+        `;
+      }
+      restartBtn.textContent = "返回暫停";
+      restartBtn.disabled = false;
+      restartBtn.classList.remove("opacity-50", "pointer-events-none");
+      pauseOverlay.classList.add("hidden");
+      resultOverlay.classList.remove("hidden");
     }
 
     function handleShoot(lane, fromDemo = false) {
@@ -980,15 +1092,17 @@
         if (gameMode === "timed" || gameMode === "demo") {
           const elapsedSec = Math.min(TIMED_SECONDS - 1, Math.max(0, Math.floor(TIMED_SECONDS - timeRemaining)));
           cpsBuckets[elapsedSec] += 1;
+        } else {
+          const pSec = Math.max(0, Math.floor(practiceElapsed));
+          practiceBuckets[pSec] = (practiceBuckets[pSec] || 0) + 1;
         }
         hitTimestamps.push(performance.now());
         updateHUD();
         updateCPS();
         queue.shift();
         queue.push(createZombieItem());
-        renderQueue();
+        renderQueue(true);
       } else {
-        // 無限練習：沒打到不結束，最前排殭屍上下跳動自訂秒數後繼續
         playMissSound();
         missCount += 1;
         combo = 0;
@@ -1059,18 +1173,43 @@
     function togglePause() {
       if (state === "playing") {
         state = "paused";
+        stopDemoLoop();
+        viewingPracticeStats = false;
+        if (pauseStatsBtn) {
+          pauseStatsBtn.classList.toggle("hidden", gameMode !== "practice");
+        }
+        if (historyMaxCpsEl) {
+          historyMaxCpsEl.textContent = `${historyMaxCPS.toFixed(1)} /s`;
+        }
         pauseOverlay.classList.remove("hidden");
       } else if (state === "paused") {
         state = "playing";
+        viewingPracticeStats = false;
         lastTickMs = performance.now();
         pauseOverlay.classList.add("hidden");
+        resultOverlay.classList.add("hidden");
+        if (gameMode === "demo") {
+          startDemoLoop();
+        }
       }
     }
 
     pauseBtn.addEventListener("click", togglePause);
     resumeBtn.addEventListener("click", togglePause);
     pauseRestartBtn.addEventListener("click", startGame);
-    restartBtn.addEventListener("click", startGame);
+    if (pauseStatsBtn) {
+      pauseStatsBtn.addEventListener("click", openPracticeStats);
+    }
+    restartBtn.addEventListener("click", () => {
+      if (viewingPracticeStats) {
+        viewingPracticeStats = false;
+        restartBtn.textContent = "再玩一次";
+        resultOverlay.classList.add("hidden");
+        pauseOverlay.classList.remove("hidden");
+      } else {
+        startGame();
+      }
+    });
 
     modeTimedBtn.addEventListener("click", () => {
       gameMode = "timed";
@@ -1128,10 +1267,9 @@
     }, 100);
 
     window.addEventListener("resize", () => {
-      renderQueue();
+      renderQueue(false);
     });
 
-    // 確保不論預覽器是否已觸發 load 事件，都能立刻啟動遊戲
     if (document.readyState === "complete" || document.readyState === "interactive") {
       startGame();
     } else {
