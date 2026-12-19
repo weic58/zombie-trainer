@@ -304,13 +304,14 @@
           </div>
         </div>
 
-        <!-- 30 秒 CPS 折線圖 -->
+        <!-- 30 秒 CPS 折線圖（支援長按／拖曳查看數值，並疊加近 5 局平均） -->
         <div class="w-full bg-[#1b1815]/90 border border-[#8b5a2b]/70 rounded-xl p-2">
           <div class="flex items-center justify-between text-[10px] font-bold text-white/70 mb-1">
-            <span>每秒 CPS 折線圖</span>
+            <span id="result-chart-legend">每秒 CPS (長按看數值)</span>
             <span id="result-chart-peak" class="text-[#c77dff] tabular-nums">峰值 0</span>
           </div>
-          <svg id="result-cps-chart" viewBox="0 0 280 90" class="w-full h-24 overflow-visible"></svg>
+          <svg id="result-cps-chart" viewBox="0 0 280 90" class="w-full h-24 overflow-visible touch-none cursor-crosshair"></svg>
+          <div id="result-chart-readout" class="mt-1 text-[10px] font-bold text-white/65 text-center tabular-nums">長按或滑動曲線查看每秒確切值</div>
         </div>
 
         <!-- 目標分數所需 CPS -->
@@ -328,9 +329,12 @@
       <div class="bg-[#231d0c] border-[4px] border-[#8b5a2b] rounded-2xl px-8 py-6 flex flex-col items-center gap-4 shadow-2xl w-full max-w-[300px]">
         <div class="text-2xl font-black text-white tracking-widest">PAUSED</div>
         <!-- 歷史最高 CPS -->
-        <div class="w-full bg-[#1b1815]/90 border border-[#8b5a2b]/70 rounded-xl px-3 py-1.5 flex items-center justify-between text-xs font-bold">
+        <div class="w-full bg-[#1b1815]/90 border border-[#8b5a2b]/70 rounded-xl px-3 py-1.5 flex items-center justify-between text-xs font-bold gap-2">
           <span class="text-white/70">歷史最高 CPS</span>
-          <span id="history-max-cps-display" class="text-[#c77dff] font-black tabular-nums">0.0 /s</span>
+          <div class="flex items-center gap-2">
+            <span id="history-max-cps-display" class="text-[#c77dff] font-black tabular-nums">0.0 /s</span>
+            <button id="clear-history-btn" type="button" class="px-1.5 py-0.5 rounded bg-[#3b1c1c] border border-[#ff6b6b]/50 text-[#ff6b6b] text-[10px] font-black active:scale-95 transition">清除</button>
+          </div>
         </div>
         <!-- 模式切換 -->
         <div class="w-full grid grid-cols-3 gap-1.5">
@@ -501,14 +505,17 @@
     const BEST_KEY = "shoot_zombie_endless_best";
     const MAX_CPS_KEY = "shoot_zombie_max_cps";
     const MODE_KEY = "shoot_zombie_mode";
+    const CURVE_HISTORY_KEY = "shoot_zombie_curve_history";
+    const MAX_CURVE_HISTORY = 5;
     const TIMED_SECONDS = 30;
+    const SCORE_CURVE_EXP = 4.59;
 
     let state = "playing"; // countdown | playing | paused | gameover
-    let gameMode = localStorage.getItem(MODE_KEY) || "timed"; // timed | practice | demo
+    let gameMode = localStorage.getItem(MODE_KEY) || "timed";
     let score = 0;
     let bestScore = Number(localStorage.getItem(BEST_KEY) || "0");
-    let historyMaxCPS = Number(localStorage.getItem(MAX_CPS_KEY) || "0");
     let sessionMaxCPS = 0;
+    let historyMaxCPS = Number(localStorage.getItem(MAX_CPS_KEY) || "0");
     let queue = [];
     let spawnedCount = 0;
     let missLock = false;
@@ -517,6 +524,7 @@
     let combo = 0;
     let lastHitMs = 0;
     let restartUnlockTimerId = null;
+    let viewingPracticeStats = false;
     let jumpDurationSec = Number(localStorage.getItem("shoot_zombie_jump_sec") || "0.8");
     let colorChangeStep = Number(localStorage.getItem("shoot_zombie_color_step") || "50");
     let demoCPS = Number(localStorage.getItem("shoot_zombie_demo_cps") || "5");
@@ -524,12 +532,14 @@
     let demoNextShotMs = 0;
     let hitTimestamps = [];
     let cpsBuckets = new Array(TIMED_SECONDS).fill(0);
+    let missBuckets = new Array(TIMED_SECONDS).fill(0);
     let practiceBuckets = [];
+    let practiceMissBuckets = [];
     let timeRemaining = TIMED_SECONDS;
     let practiceElapsed = 0;
     let lastTickMs = 0;
     let countdownTimerId = null;
-    let viewingPracticeStats = false;
+    let activeChartState = null;
 
     const shellEl = document.getElementById("game-shell");
     const playfieldEl = document.getElementById("playfield");
@@ -540,6 +550,7 @@
     const cpsEl = document.getElementById("cps-display");
     const maxCpsEl = document.getElementById("max-cps-display");
     const historyMaxCpsEl = document.getElementById("history-max-cps-display");
+    const clearHistoryBtn = document.getElementById("clear-history-btn");
     const bestEl = document.getElementById("best-display");
     const pauseBtn = document.getElementById("pause-btn");
     const pauseOverlay = document.getElementById("pause-overlay");
@@ -563,6 +574,8 @@
     const resultMissCountEl = document.getElementById("result-miss-count");
     const resultMissLostEl = document.getElementById("result-miss-lost");
     const resultChartEl = document.getElementById("result-cps-chart");
+    const resultChartLegendEl = document.getElementById("result-chart-legend");
+    const resultChartReadoutEl = document.getElementById("result-chart-readout");
     const resultChartPeakEl = document.getElementById("result-chart-peak");
     const resultTargetsEl = document.getElementById("result-targets");
     const resultCoachEl = document.getElementById("result-coach");
@@ -573,7 +586,166 @@
     const colorStepLabel = document.getElementById("color-step-label");
     const shootBtns = document.querySelectorAll(".shoot-btn");
     const laneHitZones = document.querySelectorAll(".lane-hit-zone");
-    const SCORE_CURVE_EXP = 4.59;
+
+    function loadCurveHistory() {
+      try {
+        const raw = localStorage.getItem(CURVE_HISTORY_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function renderCpsChart(buckets, historyRuns = null, missArr = null) {
+      if (!resultChartEl) return;
+      const w = 280;
+      const h = 90;
+      const padL = 22;
+      const padR = 8;
+      const padT = 8;
+      const padB = 18;
+      const innerW = w - padL - padR;
+      const innerH = h - padT - padB;
+      const validRuns = Array.isArray(historyRuns) ? historyRuns.filter((r) => Array.isArray(r) && r.length === buckets.length) : [];
+      const hasHistory = validRuns.length > 0;
+      const maxCur = Math.max(0, ...buckets);
+      const maxHist = hasHistory ? Math.max(0, ...validRuns.flat()) : 0;
+      const peak = Math.max(1, maxCur, maxHist);
+
+      if (resultChartPeakEl) {
+        resultChartPeakEl.textContent = `峰值 ${maxCur} /s`;
+      }
+      if (resultChartLegendEl) {
+        resultChartLegendEl.innerHTML = hasHistory
+          ? `<span class="text-[#e865ff]">■ 本局</span> <span class="text-[#fff176]/85 ml-1.5">― 歷史(${validRuns.length}局)</span>`
+          : `每秒 CPS (長按看數值)`;
+      }
+      if (resultChartReadoutEl) {
+        resultChartReadoutEl.textContent = "長按或滑動曲線查看每秒確切值";
+      }
+
+      const pts = buckets.map((val, idx) => {
+        const x = padL + (idx / Math.max(1, buckets.length - 1)) * innerW;
+        const y = padT + innerH - (val / peak) * innerH;
+        return { x, y, val };
+      });
+
+      const linePath = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+      const areaPath = `${linePath} L${(padL + innerW).toFixed(1)},${(padT + innerH).toFixed(1)} L${padL},${(padT + innerH).toFixed(1)} Z`;
+
+      // 疊畫每一局的歷史曲線（越舊越淡，不包含剛存入的最後一筆本局）
+      const prevRuns = hasHistory ? validRuns.slice(0, -1) : [];
+      let historyLinesSvg = "";
+      if (prevRuns.length > 0) {
+        const histColors = ["#94a3b8", "#60a5fa", "#34d399", "#fbbf24"];
+        historyLinesSvg = prevRuns
+          .map((run, rIdx) => {
+            const runPts = run.map((val, idx) => {
+              const x = padL + (idx / Math.max(1, run.length - 1)) * innerW;
+              const y = padT + innerH - (val / peak) * innerH;
+              return `${idx === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+            }).join(" ");
+            const color = histColors[rIdx % histColors.length];
+            const opacity = (0.32 + (rIdx / Math.max(1, prevRuns.length)) * 0.45).toFixed(2);
+            return `<path d="${runPts}" fill="none" stroke="${color}" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" opacity="${opacity}"/>`;
+          })
+          .join("");
+      }
+
+      // 失誤標記紅點
+      let missDotsSvg = "";
+      if (Array.isArray(missArr)) {
+        missDotsSvg = pts
+          .map((p, i) => {
+            const m = Number(missArr[i] || 0);
+            if (m <= 0) return "";
+            const r = Math.min(4.8, 2.6 + (m - 1) * 0.9);
+            return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r.toFixed(1)}" fill="#ff4d4f" stroke="#1b1815" stroke-width="1"/>`;
+          })
+          .join("");
+      }
+
+      activeChartState = { buckets, prevRuns, missArr: Array.isArray(missArr) ? missArr : null, pts, padL, innerW, padT, innerH };
+
+      resultChartEl.innerHTML = `
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + innerH}" stroke="rgba(255,255,255,0.2)" stroke-width="1"/>
+        <line x1="${padL}" y1="${padT + innerH}" x2="${padL + innerW}" y2="${padT + innerH}" stroke="rgba(255,255,255,0.25)" stroke-width="1"/>
+        <text x="${padL - 4}" y="${padT + 5}" text-anchor="end" fill="rgba(255,255,255,0.55)" font-size="9">${peak.toFixed(peak % 1 === 0 ? 0 : 1)}</text>
+        <text x="${padL - 4}" y="${padT + innerH}" text-anchor="end" fill="rgba(255,255,255,0.55)" font-size="9">0</text>
+        <text x="${padL}" y="${h - 3}" text-anchor="start" fill="rgba(255,255,255,0.5)" font-size="9">0s</text>
+        <text x="${padL + innerW / 2}" y="${h - 3}" text-anchor="middle" fill="rgba(255,255,255,0.5)" font-size="9">${Math.round(buckets.length / 2)}s</text>
+        <text x="${padL + innerW}" y="${h - 3}" text-anchor="end" fill="rgba(255,255,255,0.5)" font-size="9">${buckets.length}s</text>
+        <path d="${areaPath}" fill="rgba(232,101,255,0.18)"/>
+        ${historyLinesSvg}
+        <path d="${linePath}" fill="none" stroke="#e865ff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+        ${missDotsSvg}
+        <g id="chart-hover-layer" style="display:none">
+          <line id="chart-hover-line" x1="0" y1="${padT}" x2="0" y2="${padT + innerH}" stroke="rgba(255,255,255,0.65)" stroke-width="1" stroke-dasharray="2 2"/>
+          <circle id="chart-hover-dot-cur" cx="0" cy="0" r="3.5" fill="#e865ff" stroke="#fff" stroke-width="1.2"/>
+        </g>
+      `;
+    }
+
+    function updateChartReadoutAtClientX(clientX) {
+      if (!activeChartState || !resultChartEl) return;
+      const rect = resultChartEl.getBoundingClientRect();
+      if (!rect.width) return;
+      const svgX = ((clientX - rect.left) / rect.width) * 280;
+      const ratio = Math.max(0, Math.min(1, (svgX - activeChartState.padL) / activeChartState.innerW));
+      const idx = Math.round(ratio * Math.max(0, activeChartState.pts.length - 1));
+      const p = activeChartState.pts[idx];
+      if (!p) return;
+
+      const hoverLayer = document.getElementById("chart-hover-layer");
+      const hoverLine = document.getElementById("chart-hover-line");
+      const dotCur = document.getElementById("chart-hover-dot-cur");
+
+      if (hoverLayer && hoverLine && dotCur) {
+        hoverLayer.style.display = "inline";
+        hoverLine.setAttribute("x1", p.x.toFixed(1));
+        hoverLine.setAttribute("x2", p.x.toFixed(1));
+        dotCur.setAttribute("cx", p.x.toFixed(1));
+        dotCur.setAttribute("cy", p.y.toFixed(1));
+      }
+
+      const missHere = activeChartState.missArr ? Number(activeChartState.missArr[idx] || 0) : 0;
+      const missText = missHere > 0 ? `｜<span class="text-[#ff6b6b]">失誤${missHere}</span>` : "";
+
+      if (activeChartState.prevRuns && activeChartState.prevRuns.length > 0) {
+        const lastRunVal = Number(activeChartState.prevRuns[activeChartState.prevRuns.length - 1][idx] || 0);
+        if (resultChartReadoutEl) {
+          resultChartReadoutEl.innerHTML = `第 <span class="text-white">${idx + 1}</span> 秒：本局 <span class="text-[#e865ff]">${p.val}</span>｜上局 <span class="text-[#fbbf24]">${lastRunVal}</span> /s${missText}`;
+        }
+      } else if (resultChartReadoutEl) {
+        resultChartReadoutEl.innerHTML = `第 <span class="text-white">${idx + 1}</span> 秒：本局 <span class="text-[#e865ff]">${p.val} /s</span>${missText}`;
+      }
+    }
+
+    function saveCurveToHistory(buckets) {
+      if (!Array.isArray(buckets) || buckets.length !== TIMED_SECONDS) return;
+      const history = loadCurveHistory();
+      history.push(buckets.slice());
+      while (history.length > MAX_CURVE_HISTORY) {
+        history.shift();
+      }
+      try {
+        localStorage.setItem(CURVE_HISTORY_KEY, JSON.stringify(history));
+      } catch {
+        // 忽略容量限制錯誤
+      }
+    }
+
+    function getAverageCurve(history) {
+      if (!history || history.length === 0) return null;
+      const avg = new Array(TIMED_SECONDS).fill(0);
+      history.forEach((run) => {
+        for (let i = 0; i < TIMED_SECONDS; i++) {
+          avg[i] += Number(run[i] || 0);
+        }
+      });
+      return avg.map((sum) => sum / history.length);
+    }
 
     function calculateOriginalScore(kills) {
       if (kills <= 0) return 0;
@@ -856,43 +1028,6 @@
       }, 1000);
     }
 
-    function renderCpsChart(buckets) {
-      if (!resultChartEl) return;
-      const w = 280;
-      const h = 90;
-      const padL = 22;
-      const padR = 8;
-      const padT = 8;
-      const padB = 18;
-      const innerW = w - padL - padR;
-      const innerH = h - padT - padB;
-      const peak = Math.max(1, ...buckets);
-      if (resultChartPeakEl) {
-        resultChartPeakEl.textContent = `峰值 ${Math.max(...buckets)} /s`;
-      }
-
-      const pts = buckets.map((val, idx) => {
-        const x = padL + (idx / Math.max(1, buckets.length - 1)) * innerW;
-        const y = padT + innerH - (val / peak) * innerH;
-        return { x, y, val };
-      });
-
-      const linePath = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-      const areaPath = `${linePath} L${(padL + innerW).toFixed(1)},${(padT + innerH).toFixed(1)} L${padL},${(padT + innerH).toFixed(1)} Z`;
-
-      resultChartEl.innerHTML = `
-        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + innerH}" stroke="rgba(255,255,255,0.2)" stroke-width="1"/>
-        <line x1="${padL}" y1="${padT + innerH}" x2="${padL + innerW}" y2="${padT + innerH}" stroke="rgba(255,255,255,0.25)" stroke-width="1"/>
-        <text x="${padL - 4}" y="${padT + 5}" text-anchor="end" fill="rgba(255,255,255,0.55)" font-size="9">${peak}</text>
-        <text x="${padL - 4}" y="${padT + innerH}" text-anchor="end" fill="rgba(255,255,255,0.55)" font-size="9">0</text>
-        <text x="${padL}" y="${h - 3}" text-anchor="start" fill="rgba(255,255,255,0.5)" font-size="9">0s</text>
-        <text x="${padL + innerW / 2}" y="${h - 3}" text-anchor="middle" fill="rgba(255,255,255,0.5)" font-size="9">${Math.round(buckets.length / 2)}s</text>
-        <text x="${padL + innerW}" y="${h - 3}" text-anchor="end" fill="rgba(255,255,255,0.5)" font-size="9">${buckets.length}s</text>
-        <path d="${areaPath}" fill="rgba(232,101,255,0.22)"/>
-        <path d="${linePath}" fill="none" stroke="#e865ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-      `;
-    }
-
     function renderTargetRows() {
       if (!resultTargetsEl) return;
       const targets = [40000, 65000, 100000];
@@ -914,10 +1049,46 @@
       // 保留函式名稱相容呼叫，改由平滑曲線公式統一換算
     }
 
-    function generateCoachFeedback(buckets, missCount, lostKills) {
+    function hideChartReadout() {
+      const hoverLayer = document.getElementById("chart-hover-layer");
+      if (hoverLayer) hoverLayer.style.display = "none";
+      if (resultChartReadoutEl) {
+        resultChartReadoutEl.textContent = "長按或滑動曲線查看每秒確切值";
+      }
+    }
+
+    if (resultChartEl) {
+      let chartDragging = false;
+      resultChartEl.addEventListener("pointerdown", (e) => {
+        chartDragging = true;
+        resultChartEl.setPointerCapture?.(e.pointerId);
+        updateChartReadoutAtClientX(e.clientX);
+      });
+      resultChartEl.addEventListener("pointermove", (e) => {
+        if (!chartDragging) return;
+        updateChartReadoutAtClientX(e.clientX);
+      });
+      const stopChartDrag = () => {
+        chartDragging = false;
+        hideChartReadout();
+      };
+      resultChartEl.addEventListener("pointerup", stopChartDrag);
+      resultChartEl.addEventListener("pointercancel", stopChartDrag);
+      resultChartEl.addEventListener("pointerleave", stopChartDrag);
+    }
+
+    function generateCoachFeedback(buckets, missCount, lostKills, avgBuckets = null) {
       const early = buckets.slice(0, 10).reduce((a, b) => a + b, 0) / 10;
       const mid = buckets.slice(10, 20).reduce((a, b) => a + b, 0) / 10;
       const late = buckets.slice(20, 30).reduce((a, b) => a + b, 0) / 10;
+
+      // 節奏穩定度（標準差 / 變異係數）
+      const mean = buckets.reduce((a, b) => a + b, 0) / Math.max(1, buckets.length);
+      const variance = buckets.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / Math.max(1, buckets.length);
+      const stdDev = Math.sqrt(variance);
+      const cv = mean > 0 ? (stdDev / mean) : 0;
+      const stability = Math.max(0, Math.min(100, Math.round((1 - cv) * 100)));
+      const styleLabel = stability >= 82 ? "全程穩定型" : (early - late >= 1.2 ? "前快後慢型" : "起伏節奏型");
 
       const phases = [
         { name: "前段 (0-10s)", val: early },
@@ -930,8 +1101,21 @@
 
       const lines = [
         `<div class="text-[#fff176] mb-1">教練評語</div>`,
-        `<div>前 ${early.toFixed(1)} / 中 ${mid.toFixed(1)} / 後 ${late.toFixed(1)} CPS</div>`
+        `<div>前 ${early.toFixed(1)} / 中 ${mid.toFixed(1)} / 後 ${late.toFixed(1)} CPS</div>`,
+        `<div>穩定度 <span class="text-[#c77dff]">${stability}%</span>（SD ${stdDev.toFixed(2)}）· <b>${styleLabel}</b></div>`
       ];
+
+      // 進步幅度提示（對比近 5 局平均）
+      if (Array.isArray(avgBuckets) && avgBuckets.length === buckets.length) {
+        const histMean = avgBuckets.reduce((a, b) => a + b, 0) / avgBuckets.length;
+        if (histMean > 0) {
+          const diffPct = ((mean - histMean) / histMean) * 100;
+          const color = diffPct >= 0 ? "text-[#6ee787]" : "text-[#ff6b6b]";
+          const sign = diffPct >= 0 ? "+" : "";
+          const word = diffPct >= 0 ? "進步" : "退步";
+          lines.push(`<div>較近 5 局平均：<span class="${color}">${word} ${sign}${diffPct.toFixed(1)}%</span></div>`);
+        }
+      }
 
       if (strongest.val - weakest.val >= 1.0) {
         lines.push(`<div>${strongest.name}發揮最好，建議加強 <b>${weakest.name}</b> 的節奏穩定度。</div>`);
@@ -974,10 +1158,22 @@
       if (resultMissLostEl) {
         resultMissLostEl.textContent = String(lostKills);
       }
-      renderCpsChart(cpsBuckets);
+
+      // 僅限時模式寫入最近 5 局曲線紀錄，並計算平均曲線
+      // 僅限時模式寫入最近 5 局曲線紀錄，並取得完整歷史曲線用於疊圖對比
+      let avgBuckets = null;
+      let historyRuns = null;
+      if (gameMode === "timed") {
+        saveCurveToHistory(cpsBuckets);
+        historyRuns = loadCurveHistory();
+        if (historyRuns.length > 0) {
+          avgBuckets = getAverageCurve(historyRuns);
+        }
+      }
+      renderCpsChart(cpsBuckets, historyRuns, missBuckets);
       renderTargetRows();
       if (resultCoachEl) {
-        resultCoachEl.innerHTML = generateCoachFeedback(cpsBuckets, missCount, lostKills);
+        resultCoachEl.innerHTML = generateCoachFeedback(cpsBuckets, missCount, lostKills, avgBuckets);
       }
       resultOverlay.classList.remove("hidden");
 
@@ -1010,7 +1206,9 @@
       lastHitMs = 0;
       hitTimestamps = [];
       cpsBuckets = new Array(TIMED_SECONDS).fill(0);
+      missBuckets = new Array(TIMED_SECONDS).fill(0);
       practiceBuckets = [];
+      practiceMissBuckets = [];
       missLock = false;
       timeRemaining = TIMED_SECONDS;
       practiceElapsed = 0;
@@ -1042,8 +1240,10 @@
       const elapsed = Math.max(1, practiceElapsed);
       const secCount = Math.max(1, Math.ceil(elapsed));
       const buckets = [];
+      const missArr = [];
       for (let i = 0; i < secCount; i++) {
         buckets.push(practiceBuckets[i] || 0);
+        missArr.push(practiceMissBuckets[i] || 0);
       }
       const avgCps = score / elapsed;
       const peakCps = Math.max(sessionMaxCPS, ...buckets);
@@ -1064,7 +1264,7 @@
       if (resultMissLostEl) {
         resultMissLostEl.textContent = String(lostKills);
       }
-      renderCpsChart(buckets);
+      renderCpsChart(buckets, null, missArr);
       renderTargetRows();
       if (resultCoachEl) {
         resultCoachEl.innerHTML = `
@@ -1107,6 +1307,13 @@
         missCount += 1;
         combo = 0;
         lastHitMs = 0;
+        if (gameMode === "timed" || gameMode === "demo") {
+          const elapsedSec = Math.min(TIMED_SECONDS - 1, Math.max(0, Math.floor(TIMED_SECONDS - timeRemaining)));
+          missBuckets[elapsedSec] += 1;
+        } else {
+          const pSec = Math.max(0, Math.floor(practiceElapsed));
+          practiceMissBuckets[pSec] = (practiceMissBuckets[pSec] || 0) + 1;
+        }
 
         const frontZombie = zombieLayerEl.querySelector('[data-row="0"]');
         if (frontZombie && !missLock) {
@@ -1197,6 +1404,34 @@
     pauseBtn.addEventListener("click", togglePause);
     resumeBtn.addEventListener("click", togglePause);
     pauseRestartBtn.addEventListener("click", startGame);
+    if (clearHistoryBtn) {
+      let clearConfirmTimer = null;
+      let clearArmed = false;
+      clearHistoryBtn.addEventListener("click", () => {
+        if (!clearArmed) {
+          clearArmed = true;
+          clearHistoryBtn.textContent = "確定?";
+          if (clearConfirmTimer) clearTimeout(clearConfirmTimer);
+          clearConfirmTimer = setTimeout(() => {
+            clearArmed = false;
+            clearHistoryBtn.textContent = "清除";
+          }, 2500);
+          return;
+        }
+        clearArmed = false;
+        if (clearConfirmTimer) clearTimeout(clearConfirmTimer);
+        localStorage.removeItem(CURVE_HISTORY_KEY);
+        localStorage.removeItem(MAX_CPS_KEY);
+        historyMaxCPS = 0;
+        if (historyMaxCpsEl) {
+          historyMaxCpsEl.textContent = "0.0 /s";
+        }
+        clearHistoryBtn.textContent = "已清除";
+        setTimeout(() => {
+          clearHistoryBtn.textContent = "清除";
+        }, 1200);
+      });
+    }
     if (pauseStatsBtn) {
       pauseStatsBtn.addEventListener("click", openPracticeStats);
     }
