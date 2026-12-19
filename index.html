@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Zombie Trainer</title>
+  <link rel="apple-touch-icon" href="icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Zombie Trainer" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #14120a;
+      font-family: "Arial Black", "Impact", system-ui, sans-serif;
+    }
+
+    /* 暗黃斑駁墓園背景（更貼近原圖色調與雲霧質感） */
+    .graveyard-bg {
+      background:
+        radial-gradient(ellipse at 18% 22%, rgba(145, 118, 12, 0.5) 0%, transparent 52%),
+        radial-gradient(ellipse at 82% 32%, rgba(132, 106, 10, 0.45) 0%, transparent 56%),
+        radial-gradient(ellipse at 42% 72%, rgba(105, 84, 6, 0.52) 0%, transparent 58%),
+        radial-gradient(ellipse at 70% 82%, rgba(88, 70, 5, 0.48) 0%, transparent 50%),
+        radial-gradient(ellipse at 50% 48%, #735c06 0%, #524104 60%, #2e2502 100%);
+    }
+
+    .safe-top {
+      padding-top: max(12px, env(safe-area-inset-top));
+    }
+
+    /* 沒打到時的殭屍上下跳動動畫（時間由 CSS 變數控制） */
+    @keyframes zombieJump {
+      0%   { transform: translate(-50%, 0) scale(1.03); }
+      50%  { transform: translate(-50%, -42px) scale(1.06); }
+      100% { transform: translate(-50%, 0) scale(1.03); }
+    }
+    .zombie-miss-jump {
+      animation: zombieJump var(--jump-duration, 0.8s) cubic-bezier(0.28, 0.84, 0.42, 1) !important;
+    }
+
+    /* 畫面輕微震動 */
+    @keyframes screenShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-4px); }
+      75% { transform: translateX(4px); }
+    }
+    .shake {
+      animation: screenShake 0.14s ease-in-out;
+    }
+
+    /* 槍口閃光 */
+    @keyframes muzzleFlash {
+      0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.7); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.45); }
+    }
+    .muzzle-fx {
+      position: absolute;
+      width: 72px;
+      height: 72px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, #fff8b3 0%, #f5b700 45%, transparent 72%);
+      animation: muzzleFlash 0.14s ease-out forwards;
+      pointer-events: none;
+    }
+
+    /* 底部 shoot 按鈕粉紫色準星立體感 */
+    .shoot-btn {
+      position: relative;
+      width: 100%;
+      max-width: 138px;
+      aspect-ratio: 1 / 1;
+      border: none;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    /* 粗黑邊黃字 shoot */
+    .shoot-text {
+      font-family: "Arial Black", "Impact", sans-serif;
+      font-weight: 900;
+      fill: #fff176;
+      stroke: #000000;
+      stroke-width: 6.5px;
+      paint-order: stroke fill;
+      letter-spacing: -0.5px;
+    }
+
+    /* 墓碑倒數：放大一點然後淡出消失 */
+    @keyframes tombstonePop {
+      0% { transform: scale(0.85); opacity: 1; }
+      35% { transform: scale(1.12); opacity: 1; }
+      100% { transform: scale(1.22); opacity: 0; }
+    }
+    .tombstone-pop {
+      animation: tombstonePop 0.92s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="flex items-center justify-center">
+  <!-- 手機直螢幕主容器 -->
+  <div id="game-shell" class="relative w-full max-w-[460px] h-[100dvh] graveyard-bg overflow-hidden flex flex-col shadow-2xl border-x border-[#2b2205]">
+
+    <!-- 上方枯枝與蜘蛛網背景裝飾 -->
+    <svg class="absolute top-0 left-0 w-full h-40 pointer-events-none z-0" viewBox="0 0 400 160" preserveAspectRatio="xMidYMin slice">
+      <!-- 蜘蛛網 -->
+      <g stroke="rgba(255,255,255,0.42)" stroke-width="1.2" fill="none">
+        <line x1="145" y1="35" x2="95" y2="95"/>
+        <line x1="145" y1="35" x2="135" y2="115"/>
+        <line x1="145" y1="35" x2="175" y2="105"/>
+        <line x1="145" y1="35" x2="205" y2="75"/>
+        <path d="M126 58 Q142 62 152 55 Q162 56 168 48"/>
+        <path d="M112 75 Q138 82 158 72 Q173 72 184 58"/>
+        <path d="M100 90 Q135 102 166 88 Q186 84 198 68"/>
+      </g>
+      <!-- 垂釣蜘蛛 -->
+      <g stroke="#fff" stroke-width="1">
+        <line x1="88" y1="22" x2="88" y2="54"/>
+        <line x1="258" y1="16" x2="258" y2="48"/>
+      </g>
+      <g fill="#f3f4f6" stroke="#111" stroke-width="0.8">
+        <circle cx="88" cy="57" r="4"/>
+        <circle cx="88" cy="63" r="3"/>
+        <circle cx="258" cy="51" r="4"/>
+        <circle cx="258" cy="57" r="3"/>
+      </g>
+      <!-- 黑色枯枝 -->
+      <path d="M-10 38 Q45 12 105 46 Q155 62 215 36 Q290 12 410 42" fill="none" stroke="#0b0b0b" stroke-width="14" stroke-linecap="round"/>
+    </svg>
+
+    <!-- 頂部 HUD：極簡分數 / 每秒點擊數 / 暫停 -->
+    <div class="relative z-20 flex items-start justify-between px-3 safe-top">
+      <div class="flex flex-col gap-1">
+        <!-- 分數 / 時間板（極簡黑底橘框，貼近參考圖） -->
+        <div class="bg-[#1b1815]/95 border-[3px] border-[#8b5a2b] rounded-xl px-4 py-1.5 shadow-lg min-w-[92px] text-center">
+          <div id="score-display" class="text-4xl leading-none font-black text-white tabular-nums">0</div>
+          <div id="timer-display" class="text-xs font-black text-[#e865ff] tracking-wide tabular-nums mt-1">30.0s</div>
+        </div>
+        <!-- 即時每秒擊殺數（CPS）與最高紀錄 -->
+        <div class="bg-[#1b1815]/90 border-[2px] border-[#8b5a2b] rounded-lg px-2.5 py-0.5 text-center shadow flex flex-col leading-tight">
+          <span id="cps-display" class="text-xs font-black text-[#fff176] tracking-wide tabular-nums">0.0 /s</span>
+          <span id="max-cps-display" class="text-[10px] font-bold text-[#c77dff] tracking-wide tabular-nums">MAX 0.0</span>
+        </div>
+      </div>
+
+      <!-- 隱藏相容節點 -->
+      <div id="combo-badge" class="hidden"><span id="combo-display">0</span></div>
+      <span id="best-display" class="hidden">0</span>
+
+      <!-- 右上角控制：只留暫停鍵 -->
+      <div class="flex items-center gap-2">
+        <button id="mute-btn" aria-label="切換音效" class="hidden">
+          <svg id="sound-on-icon"></svg>
+          <svg id="sound-off-icon"></svg>
+        </button>
+
+        <button id="pause-btn" aria-label="暫停" class="w-12 h-12 rounded-full bg-white border-[4px] border-[#5c3a1e] shadow-lg flex items-center justify-center active:scale-90 transition">
+          <svg class="w-6 h-6 text-[#23170d]" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="6" y="5" width="4.5" height="14" rx="1"/>
+            <rect x="13.5" y="5" width="4.5" height="14" rx="1"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 殭屍隊列遊戲區（彈性高度，確保底部殭屍完整顯示不切到） -->
+    <div id="playfield" class="relative w-full flex-1 min-h-0 z-10 overflow-visible" style="padding-bottom: 18px;">
+      <!-- 動態殭屍容器 -->
+      <div id="zombie-layer" class="absolute inset-0 pointer-events-none"></div>
+      <!-- 特效容器 -->
+      <div id="fx-layer" class="absolute inset-0 pointer-events-none"></div>
+      <!-- 三條直行觸控區域（按鈕往上整欄都能按） -->
+      <div id="lane-hit-layer" class="absolute inset-0 grid grid-cols-3 z-30">
+        <div class="lane-hit-zone cursor-pointer" data-lane="0" aria-label="左欄射擊區"></div>
+        <div class="lane-hit-zone cursor-pointer" data-lane="1" aria-label="中欄射擊區"></div>
+        <div class="lane-hit-zone cursor-pointer" data-lane="2" aria-label="右欄射擊區"></div>
+      </div>
+    </div>
+
+    <!-- 底部鐵柵欄與三顆粉紫色準星 shoot 按鈕 -->
+    <div class="relative z-20 w-full shrink-0 pt-2 pb-2 px-1">
+      <!-- 鐵柵欄背景 SVG -->
+      <svg class="absolute bottom-0 left-0 w-full h-24 pointer-events-none opacity-85" viewBox="0 0 400 100" preserveAspectRatio="none">
+        <rect x="0" y="58" width="400" height="42" fill="#0d2618"/>
+        <g stroke="#cbd5e1" stroke-width="2.5" fill="none">
+          <line x1="20" y1="30" x2="20" y2="100"/>
+          <line x1="55" y1="26" x2="55" y2="100"/>
+          <line x1="90" y1="30" x2="90" y2="100"/>
+          <line x1="125" y1="26" x2="125" y2="100"/>
+          <line x1="160" y1="30" x2="160" y2="100"/>
+          <line x1="200" y1="20" x2="200" y2="100"/>
+          <line x1="240" y1="30" x2="240" y2="100"/>
+          <line x1="275" y1="26" x2="275" y2="100"/>
+          <line x1="310" y1="30" x2="310" y2="100"/>
+          <line x1="345" y1="26" x2="345" y2="100"/>
+          <line x1="380" y1="30" x2="380" y2="100"/>
+          <line x1="0" y1="44" x2="400" y2="44" stroke-width="3.5"/>
+          <line x1="0" y1="80" x2="400" y2="80" stroke-width="3.5"/>
+        </g>
+      </svg>
+
+      <!-- 三顆射擊按鈕 -->
+      <div class="relative z-10 grid grid-cols-3 gap-1 place-items-center">
+        <!-- 左 -->
+        <button class="shoot-btn" data-lane="0" aria-label="射擊左邊">
+          <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-[0_6px_8px_rgba(0,0,0,0.65)]">
+            <circle cx="60" cy="60" r="52" fill="rgba(18,8,24,0.86)" stroke="#000" stroke-width="6"/>
+            <circle cx="60" cy="60" r="46" fill="none" stroke="#e865ff" stroke-width="6"/>
+            <circle cx="60" cy="60" r="39" fill="none" stroke="#9d17b5" stroke-width="2"/>
+            <!-- 十字準星線 -->
+            <line x1="60" y1="6" x2="60" y2="26" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
+            <line x1="60" y1="94" x2="60" y2="114" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
+            <line x1="6" y1="60" x2="26" y2="60" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
+            <line x1="94" y1="60" x2="114" y2="60" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
+            <!-- 白色左輪手槍剪影 -->
+            <path d="M32 45 L88 41 L88 47 L69 49 L68 57 L58 58 L54 68 L41 68 L45 55 L32 54 Z" fill="#ffffff"/>
+            <text x="60" y="79" text-anchor="middle" font-size="31" class="shoot-text">shoot</text>
+          </svg>
+        </button>
+
+        <!-- 中 -->
+        <button class="shoot-btn" data-lane="1" aria-label="射擊中間">
+          <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-[0_6px_8px_rgba(0,0,0,0.65)]">
+            <circle cx="60" cy="60" r="52" fill="rgba(18,8,24,0.86)" stroke="#000" stroke-width="6"/>
+            <circle cx="60" cy="60" r="46" fill="none" stroke="#e865ff" stroke-width="6"/>
+            <circle cx="60" cy="60" r="39" fill="none" stroke="#9d17b5" stroke-width="2"/>
+            <!-- 十字準星線 -->
+            <line x1="60" y1="6" x2="60" y2="26" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
+            <line x1="60" y1="94" x2="60" y2="114" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
+            <line x1="6" y1="60" x2="26" y2="60" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
+            <line x1="94" y1="60" x2="114" y2="60" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
+            <!-- 白色左輪手槍剪影 -->
+            <path d="M32 45 L88 41 L88 47 L69 49 L68 57 L58 58 L54 68 L41 68 L45 55 L32 54 Z" fill="#ffffff"/>
+            <text x="60" y="79" text-anchor="middle" font-size="31" class="shoot-text">shoot</text>
+          </svg>
+        </button>
+
+        <!-- 右 -->
+        <button class="shoot-btn" data-lane="2" aria-label="射擊右邊">
+          <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-[0_6px_8px_rgba(0,0,0,0.65)]">
+            <circle cx="60" cy="60" r="52" fill="rgba(18,8,24,0.86)" stroke="#000" stroke-width="6"/>
+            <circle cx="60" cy="60" r="46" fill="none" stroke="#e865ff" stroke-width="6"/>
+            <circle cx="60" cy="60" r="39" fill="none" stroke="#9d17b5" stroke-width="2"/>
+            <!-- 十字準星線 -->
+            <line x1="60" y1="6" x2="60" y2="26" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
+            <line x1="60" y1="94" x2="60" y2="114" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
+            <line x1="6" y1="60" x2="26" y2="60" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
+            <line x1="94" y1="60" x2="114" y2="60" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
+            <!-- 白色左輪手槍剪影 -->
+            <path d="M32 45 L88 41 L88 47 L69 49 L68 57 L58 58 L54 68 L41 68 L45 55 L32 54 Z" fill="#ffffff"/>
+            <text x="60" y="79" text-anchor="middle" font-size="31" class="shoot-text">shoot</text>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 紫色墓碑倒數 3-2-1 覆蓋層（限時模式） -->
+    <div id="countdown-overlay" class="hidden absolute inset-0 z-30 flex items-center justify-center p-6 pointer-events-none">
+      <div id="tombstone-card" class="relative w-36 h-44 rounded-t-[999px] rounded-b-2xl bg-gradient-to-b from-[#6b21a8] via-[#4c1d95] to-[#2e1065] shadow-[0_12px_24px_rgba(0,0,0,0.65)] flex flex-col items-center justify-center pt-5">
+        <!-- 墓碑頂部十字架（顏色與墓碑相同，無描邊） -->
+        <svg class="absolute -top-9 left-1/2 -translate-x-1/2 w-10 h-12" viewBox="0 0 28 34">
+          <path d="M10.5 2 H17.5 V10 H26 V17 H17.5 V32 H10.5 V17 H2 V10 H10.5 Z" fill="#6b21a8" stroke-linejoin="round"/>
+        </svg>
+        <div id="countdown-number" class="text-7xl leading-none font-black text-white drop-shadow-[0_5px_0_#1a0833]">3</div>
+      </div>
+    </div>
+
+    <!-- 限時模式結算覆蓋層 -->
+    <div id="result-overlay" class="hidden absolute inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+      <div class="bg-[#231d0c] border-[4px] border-[#8b5a2b] rounded-2xl px-5 py-4 flex flex-col items-center gap-2.5 shadow-2xl w-full max-w-[340px]">
+        <div class="text-xl font-black text-[#fff176] tracking-widest">TIME UP</div>
+        <div class="flex items-baseline gap-3">
+          <div class="text-5xl font-black text-white tabular-nums" id="result-score">0</div>
+          <div class="text-xs font-bold text-white/70">隻</div>
+        </div>
+        <div class="text-sm font-black text-[#fff176] tabular-nums">換算分數：<span id="result-est-score">0</span></div>
+
+        <!-- 速度數據 -->
+        <div class="w-full grid grid-cols-3 gap-2 text-center mt-1">
+          <div class="bg-[#1b1815]/90 border border-[#8b5a2b]/70 rounded-xl py-1.5 px-1.5">
+            <div class="text-[10px] font-bold text-white/65">平均 CPS</div>
+            <div class="text-sm font-black text-[#fff176] tabular-nums"><span id="result-avg-cps">0.00</span> /s</div>
+          </div>
+          <div class="bg-[#1b1815]/90 border border-[#8b5a2b]/70 rounded-xl py-1.5 px-1.5">
+            <div class="text-[10px] font-bold text-white/65">最高 CPS</div>
+            <div class="text-sm font-black text-[#c77dff] tabular-nums"><span id="result-max-cps">0.0</span> /s</div>
+          </div>
+          <div class="bg-[#1b1815]/90 border border-[#8b5a2b]/70 rounded-xl py-1.5 px-1.5">
+            <div class="text-[10px] font-bold text-white/65">失誤損耗</div>
+            <div class="text-xs font-black text-[#ff6b6b] tabular-nums leading-tight mt-0.5"><span id="result-miss-count">0</span>次 (少<span id="result-miss-lost">0</span>隻)</div>
+          </div>
+        </div>
+
+        <!-- 30 秒 CPS 折線圖 -->
+        <div class="w-full bg-[#1b1815]/90 border border-[#8b5a2b]/70 rounded-xl p-2">
+          <div class="flex items-center justify-between text-[10px] font-bold text-white/70 mb-1">
+            <span>每秒 CPS 折線圖</span>
+            <span id="result-chart-peak" class="text-[#c77dff] tabular-nums">峰值 0</span>
+          </div>
+          <svg id="result-cps-chart" viewBox="0 0 280 90" class="w-full h-24 overflow-visible"></svg>
+        </div>
+
+        <!-- 目標分數所需 CPS -->
+        <div id="result-targets" class="w-full bg-[#1b1815]/90 border border-[#8b5a2b]/70 rounded-xl px-3 py-2 flex flex-col gap-1 text-[11px] font-bold text-white/85"></div>
+
+        <!-- 教練評語 -->
+        <div id="result-coach" class="w-full bg-[#2e1065]/55 border border-[#c77dff]/60 rounded-xl px-3 py-2 text-[11px] font-bold text-white/90 leading-relaxed"></div>
+
+        <button id="restart-btn" class="mt-1 px-8 py-2.5 rounded-xl bg-[#e865ff] text-black font-black text-base border-[3px] border-black shadow active:scale-95 transition">再玩一次</button>
+      </div>
+    </div>
+
+    <!-- 暫停與設定覆蓋層 -->
+    <div id="pause-overlay" class="hidden absolute inset-0 z-40 bg-black/65 backdrop-blur-sm flex items-center justify-center p-6">
+      <div class="bg-[#231d0c] border-[4px] border-[#8b5a2b] rounded-2xl px-8 py-6 flex flex-col items-center gap-4 shadow-2xl w-full max-w-[300px]">
+        <div class="text-2xl font-black text-white tracking-widest">PAUSED</div>
+        <!-- 模式切換 -->
+        <div class="w-full grid grid-cols-3 gap-1.5">
+          <button id="mode-timed-btn" class="py-2 rounded-xl font-black text-xs border-[2px] border-black transition">限時 30秒</button>
+          <button id="mode-practice-btn" class="py-2 rounded-xl font-black text-xs border-[2px] border-black transition">無限練習</button>
+          <button id="mode-demo-btn" class="py-2 rounded-xl font-black text-xs border-[2px] border-black transition">示範模式</button>
+        </div>
+        <!-- 示範模式 CPS 設定 -->
+        <div id="demo-cps-control" class="hidden w-full flex flex-col gap-1.5 text-center">
+          <label for="demo-cps-slider" class="text-sm font-bold text-[#c77dff]">
+            示範速度：<span id="demo-cps-label">5</span> CPS
+          </label>
+          <input
+            id="demo-cps-slider"
+            type="range"
+            min="1"
+            max="15"
+            step="1"
+            value="5"
+            class="w-full accent-[#c77dff] cursor-pointer"
+          />
+        </div>
+        <!-- 跳動時間設定 -->
+        <div class="w-full flex flex-col gap-1.5 text-center">
+          <label for="jump-duration-slider" class="text-sm font-bold text-[#fff176]">
+            跳動時間：<span id="jump-duration-label">0.80</span> 秒
+          </label>
+          <input
+            id="jump-duration-slider"
+            type="range"
+            min="0.2"
+            max="1.5"
+            step="0.05"
+            value="0.8"
+            class="w-full accent-[#e865ff] cursor-pointer"
+          />
+        </div>
+        <!-- 換色隻數設定 -->
+        <div class="w-full flex flex-col gap-1.5 text-center">
+          <label for="color-step-slider" class="text-sm font-bold text-[#fff176]">
+            換色隻數：<span id="color-step-label">50</span> 隻
+          </label>
+          <input
+            id="color-step-slider"
+            type="range"
+            min="10"
+            max="100"
+            step="5"
+            value="50"
+            class="w-full accent-[#e865ff] cursor-pointer"
+          />
+        </div>
+        <div class="w-full flex gap-2 justify-center">
+          <button id="pause-restart-btn" class="px-5 py-3 rounded-xl bg-[#4c1d95] text-white font-black text-base border-[3px] border-black shadow active:scale-95 transition">重玩</button>
+          <button id="resume-btn" class="px-8 py-3 rounded-xl bg-[#e865ff] text-black font-black text-lg border-[3px] border-black shadow active:scale-95 transition">繼續</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- 每 30 隻切換的殭屍配色：藍、紅、紫、綠、黃 ----------
+    const ZOMBIE_PALETTES = [
+      { skin: "#63a4ff", dark: "#1e56a0", nose: "#4f8ce6" }, // 藍
+      { skin: "#ff6b6b", dark: "#a82424", nose: "#e05252" }, // 紅
+      { skin: "#c77dff", dark: "#6b21a8", nose: "#a855f7" }, // 紫
+      { skin: "#6ee787", dark: "#1f7a38", nose: "#4ade80" }, // 綠
+      { skin: "#fde047", dark: "#a16207", nose: "#eab308" }  // 黃
+    ];
+
+    function getCurrentPalette() {
+      const idx = Math.floor(score / 30) % ZOMBIE_PALETTES.length;
+      return ZOMBIE_PALETTES[idx];
+    }
+
+    // ---------- SVG 縫線殭屍產生器（支援動態換色） ----------
+    function createZombieSVG(palette = getCurrentPalette()) {
+      return `
+        <svg viewBox="0 0 110 132" class="w-full h-full drop-shadow-[0_6px_6px_rgba(0,0,0,0.5)]">
+          <!-- 耳朵 -->
+          <ellipse cx="18" cy="52" rx="8.5" ry="11.5" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="3.8"/>
+          <ellipse cx="92" cy="52" rx="8.5" ry="11.5" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="3.8"/>
+          <!-- 雙腳 -->
+          <ellipse cx="42" cy="119" rx="10.5" ry="6.2" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="3.8"/>
+          <ellipse cx="68" cy="119" rx="10.5" ry="6.2" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="3.8"/>
+          <!-- 短褲與身體 -->
+          <path d="M32 82 L78 82 L74 114 L58 114 L55 103 L52 114 L36 114 Z" fill="${palette.dark}" stroke="#0a0a0a" stroke-width="3.8" stroke-linejoin="round"/>
+          <!-- 頭 -->
+          <ellipse cx="55" cy="52" rx="35.5" ry="34.5" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="4.2"/>
+          <!-- 頭髮 -->
+          <path d="M21 44 C20 17, 90 17, 89 44 C82 31, 70 30, 62 38 C53 29, 41 32, 33 41 C28 36, 23 39, 21 44 Z" fill="${palette.dark}" stroke="#0a0a0a" stroke-width="3.8" stroke-linejoin="round"/>
+          <!-- 亂線眼（左） -->
+          <circle cx="39" cy="48" r="10.8" fill="#0d0d0d" fill-opacity="0.18" stroke="#0a0a0a" stroke-width="2.6"/>
+          <path d="M31 46 C36 39, 46 42, 43 52 C39 58, 30 51, 35 43 C42 38, 49 48, 39 56 C32 54, 34 41, 44 45" fill="none" stroke="#050505" stroke-width="2.2"/>
+          <!-- 亂線眼（右） -->
+          <circle cx="71" cy="48" r="10.8" fill="#0d0d0d" fill-opacity="0.18" stroke="#0a0a0a" stroke-width="2.6"/>
+          <path d="M63 46 C68 39, 78 42, 75 52 C71 58, 62 51, 67 43 C74 38, 81 48, 71 56 C64 54, 66 41, 76 45" fill="none" stroke="#050505" stroke-width="2.2"/>
+          <!-- 鼻子 -->
+          <ellipse cx="55" cy="56" rx="4.6" ry="3.3" fill="${palette.nose}" stroke="#0a0a0a" stroke-width="2.3"/>
+          <!-- 縫線嘴 -->
+          <path d="M36 72 Q55 62 74 72" fill="none" stroke="#0a0a0a" stroke-width="3.6" stroke-linecap="round"/>
+          <line x1="41" y1="66" x2="42" y2="75" stroke="#0a0a0a" stroke-width="2.6" stroke-linecap="round"/>
+          <line x1="48" y1="63" x2="49" y2="72" stroke="#0a0a0a" stroke-width="2.6" stroke-linecap="round"/>
+          <line x1="55" y1="62" x2="55" y2="71" stroke="#0a0a0a" stroke-width="2.6" stroke-linecap="round"/>
+          <line x1="62" y1="63" x2="61" y2="72" stroke="#0a0a0a" stroke-width="2.6" stroke-linecap="round"/>
+          <line x1="69" y1="66" x2="68" y2="75" stroke="#0a0a0a" stroke-width="2.6" stroke-linecap="round"/>
+          <!-- 下垂雙手（左） -->
+          <path d="M33 78 C20 77, 13 84, 14 93 C15 96, 18 95, 19 91 C20 99, 25 101, 27 94 C29 101, 35 100, 36 92 C39 95, 44 92, 43 85 C42 79, 38 78, 33 78 Z" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="3.4" stroke-linejoin="round"/>
+          <!-- 下垂雙手（右） -->
+          <path d="M77 78 C90 77, 97 84, 96 93 C95 96, 92 95, 91 91 C90 99, 85 101, 83 94 C81 101, 75 100, 74 92 C71 95, 66 92, 67 85 C68 79, 72 78, 77 78 Z" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="3.4" stroke-linejoin="round"/>
+        </svg>
+      `;
+    }
+
+    // ---------- 簡單 Web Audio 音效 ----------
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playShootSound() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(55, now + 0.08);
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.09);
+    }
+
+    function playMissSound() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(150, now);
+      osc.frequency.linearRampToValueAtTime(95, now + 0.14);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.16);
+    }
+
+    // ---------- 遊戲狀態與常數 ----------
+    const VISIBLE_ROWS = 6;
+    const BEST_KEY = "shoot_zombie_endless_best";
+    const MAX_CPS_KEY = "shoot_zombie_max_cps";
+    const MODE_KEY = "shoot_zombie_mode";
+    const TIMED_SECONDS = 30;
+
+    let state = "playing"; // countdown | playing | paused | gameover
+    let gameMode = localStorage.getItem(MODE_KEY) || "timed"; // timed | practice（預設限時 30 秒）
+    let score = 0;
+    let bestScore = Number(localStorage.getItem(BEST_KEY) || "0");
+    let maxCPS = Number(localStorage.getItem(MAX_CPS_KEY) || "0");
+    let queue = []; // queue[0] 是最底下（下一發要射的軌道 0/1/2）
+    let spawnedCount = 0; // 已生成的殭屍總數，用來決定新殭屍的顏色
+    let missLock = false;
+    let missCount = 0;
+    let estScore = 0;
+    let combo = 0;
+    let lastHitMs = 0;
+    let restartUnlockTimerId = null;
+    let jumpDurationSec = Number(localStorage.getItem("shoot_zombie_jump_sec") || "0.8");
+    let colorChangeStep = Number(localStorage.getItem("shoot_zombie_color_step") || "50");
+    let demoCPS = Number(localStorage.getItem("shoot_zombie_demo_cps") || "5");
+    let demoTimerId = null;
+    let hitTimestamps = []; // 記錄最近 1 秒內的擊殺時間，用於計算 CPS
+    let cpsBuckets = new Array(TIMED_SECONDS).fill(0); // 記錄限時模式每一秒的擊殺數，用於畫折線圖
+    let timeRemaining = TIMED_SECONDS;
+    let practiceElapsed = 0;
+    let lastTickMs = 0;
+    let countdownTimerId = null;
+
+    const shellEl = document.getElementById("game-shell");
+    const playfieldEl = document.getElementById("playfield");
+    const zombieLayerEl = document.getElementById("zombie-layer");
+    const fxLayerEl = document.getElementById("fx-layer");
+    const scoreEl = document.getElementById("score-display");
+    const timerEl = document.getElementById("timer-display");
+    const cpsEl = document.getElementById("cps-display");
+    const maxCpsEl = document.getElementById("max-cps-display");
+    const bestEl = document.getElementById("best-display");
+    const pauseBtn = document.getElementById("pause-btn");
+    const pauseOverlay = document.getElementById("pause-overlay");
+    const resumeBtn = document.getElementById("resume-btn");
+    const pauseRestartBtn = document.getElementById("pause-restart-btn");
+    const modeTimedBtn = document.getElementById("mode-timed-btn");
+    const modePracticeBtn = document.getElementById("mode-practice-btn");
+    const modeDemoBtn = document.getElementById("mode-demo-btn");
+    const demoCpsControl = document.getElementById("demo-cps-control");
+    const demoCpsSlider = document.getElementById("demo-cps-slider");
+    const demoCpsLabel = document.getElementById("demo-cps-label");
+    const countdownOverlay = document.getElementById("countdown-overlay");
+    const tombstoneCardEl = document.getElementById("tombstone-card");
+    const countdownNumberEl = document.getElementById("countdown-number");
+    const resultOverlay = document.getElementById("result-overlay");
+    const resultScoreEl = document.getElementById("result-score");
+    const resultEstScoreEl = document.getElementById("result-est-score");
+    const resultAvgCpsEl = document.getElementById("result-avg-cps");
+    const resultMaxCpsEl = document.getElementById("result-max-cps");
+    const resultMissCountEl = document.getElementById("result-miss-count");
+    const resultMissLostEl = document.getElementById("result-miss-lost");
+    const resultChartEl = document.getElementById("result-cps-chart");
+    const resultChartPeakEl = document.getElementById("result-chart-peak");
+    const resultTargetsEl = document.getElementById("result-targets");
+    const resultCoachEl = document.getElementById("result-coach");
+    const restartBtn = document.getElementById("restart-btn");
+    const jumpSlider = document.getElementById("jump-duration-slider");
+    const jumpLabel = document.getElementById("jump-duration-label");
+    const colorStepSlider = document.getElementById("color-step-slider");
+    const colorStepLabel = document.getElementById("color-step-label");
+    const shootBtns = document.querySelectorAll(".shoot-btn");
+    const laneHitZones = document.querySelectorAll(".lane-hit-zone");
+    const SCORE_CURVE_EXP = 4.59; // 統一平滑曲線指數：3*step ≈ 32,000，3.5*step = 65,000
+
+    function calculateOriginalScore(kills) {
+      if (kills <= 0) return 0;
+      const step = Math.max(1, colorChangeStep);
+      const refKills = step * 3.5;
+      return Math.round(65000 * Math.pow(kills / refKills, SCORE_CURVE_EXP));
+    }
+
+    function getKillsForTargetScore(targetScore) {
+      if (targetScore <= 0) return 0;
+      const step = Math.max(1, colorChangeStep);
+      const refKills = step * 3.5;
+      return refKills * Math.pow(targetScore / 65000, 1 / SCORE_CURVE_EXP);
+    }
+
+    function applyModeUI() {
+      const isTimed = gameMode === "timed";
+      const isPractice = gameMode === "practice";
+      const isDemo = gameMode === "demo";
+      if (modeTimedBtn) {
+        modeTimedBtn.className = isTimed
+          ? "py-2 rounded-xl font-black text-xs border-[2px] border-black bg-[#e865ff] text-black transition"
+          : "py-2 rounded-xl font-black text-xs border-[2px] border-black bg-[#1b1815] text-white/75 transition";
+      }
+      if (modePracticeBtn) {
+        modePracticeBtn.className = isPractice
+          ? "py-2 rounded-xl font-black text-xs border-[2px] border-black bg-[#e865ff] text-black transition"
+          : "py-2 rounded-xl font-black text-xs border-[2px] border-black bg-[#1b1815] text-white/75 transition";
+      }
+      if (modeDemoBtn) {
+        modeDemoBtn.className = isDemo
+          ? "py-2 rounded-xl font-black text-xs border-[2px] border-black bg-[#e865ff] text-black transition"
+          : "py-2 rounded-xl font-black text-xs border-[2px] border-black bg-[#1b1815] text-white/75 transition";
+      }
+      if (demoCpsControl) {
+        demoCpsControl.classList.toggle("hidden", !isDemo);
+      }
+    }
+
+    function formatPracticeTime(sec) {
+      const total = Math.floor(sec);
+      const mins = String(Math.floor(total / 60)).padStart(2, "0");
+      const s = String(total % 60).padStart(2, "0");
+      return `${mins}:${s}`;
+    }
+
+    function updateTimerDisplay() {
+      if (!timerEl) return;
+      if (gameMode === "timed" || gameMode === "demo") {
+        scoreEl.textContent = String(Math.ceil(Math.max(0, timeRemaining)));
+        timerEl.textContent = String(score);
+      } else {
+        scoreEl.textContent = formatPracticeTime(practiceElapsed);
+        timerEl.textContent = String(score);
+      }
+    }
+
+    function applyJumpDuration(sec) {
+      jumpDurationSec = sec;
+      shellEl.style.setProperty("--jump-duration", `${sec}s`);
+      if (jumpSlider) jumpSlider.value = String(sec);
+      if (jumpLabel) jumpLabel.textContent = sec.toFixed(2);
+      localStorage.setItem("shoot_zombie_jump_sec", String(sec));
+    }
+
+    function applyColorStep(step) {
+      colorChangeStep = step;
+      if (colorStepSlider) colorStepSlider.value = String(step);
+      if (colorStepLabel) colorStepLabel.textContent = String(step);
+      localStorage.setItem("shoot_zombie_color_step", String(step));
+    }
+
+    function applyDemoCPS(cps) {
+      demoCPS = cps;
+      if (demoCpsSlider) demoCpsSlider.value = String(cps);
+      if (demoCpsLabel) demoCpsLabel.textContent = String(cps);
+      localStorage.setItem("shoot_zombie_demo_cps", String(cps));
+      if (gameMode === "demo" && state === "playing") {
+        startDemoLoop();
+      }
+    }
+
+    function stopDemoLoop() {
+      if (demoTimerId) {
+        clearInterval(demoTimerId);
+        demoTimerId = null;
+      }
+    }
+
+    function startDemoLoop() {
+      stopDemoLoop();
+      const intervalMs = Math.max(40, Math.round(1000 / Math.max(1, demoCPS)));
+      demoTimerId = setInterval(() => {
+        if (state !== "playing" || gameMode !== "demo") return;
+        const lane = queue[0]?.lane ?? 0;
+        const btn = shootBtns[lane];
+        if (btn) {
+          btn.classList.add("is-pressed");
+          setTimeout(() => btn.classList.remove("is-pressed"), Math.min(70, intervalMs * 0.45));
+        }
+        handleShoot(lane, true);
+      }, intervalMs);
+    }
+
+    function updateCPS() {
+      const now = performance.now();
+      hitTimestamps = hitTimestamps.filter((t) => now - t <= 1000);
+      const currentCPS = hitTimestamps.length;
+      if (currentCPS > maxCPS) {
+        maxCPS = currentCPS;
+        localStorage.setItem(MAX_CPS_KEY, String(maxCPS));
+      }
+      if (cpsEl) {
+        cpsEl.textContent = `${currentCPS.toFixed(1)} /s`;
+      }
+      if (maxCpsEl) {
+        maxCpsEl.textContent = `MAX ${maxCPS.toFixed(1)}`;
+      }
+    }
+
+    function randomLane() {
+      return Math.floor(Math.random() * 3);
+    }
+
+    function createZombieItem() {
+      const palette = ZOMBIE_PALETTES[Math.floor(spawnedCount / colorChangeStep) % ZOMBIE_PALETTES.length];
+      spawnedCount += 1;
+      return { lane: randomLane(), palette };
+    }
+
+    function initQueue() {
+      queue = [];
+      spawnedCount = 0;
+      for (let i = 0; i < VISIBLE_ROWS + 2; i++) {
+        queue.push(createZombieItem());
+      }
+    }
+
+    function getRowBottomPx(rowIndex) {
+      const size = getZombieSize();
+      const step = Math.round(size * 0.98);
+      return 12 + rowIndex * step;
+    }
+
+    function getZombieSize() {
+      const w = playfieldEl.clientWidth || 380;
+      const h = playfieldEl.clientHeight || 500;
+      const maxByWidth = w / 2.45;
+      const maxByHeight = h / 3.45;
+      return Math.max(106, Math.min(156, Math.min(maxByWidth, maxByHeight)));
+    }
+
+    function renderQueue() {
+      const size = getZombieSize();
+      const laneCenters = ["16.666%", "50%", "83.333%"];
+      zombieLayerEl.innerHTML = "";
+
+      for (let i = 0; i < Math.min(queue.length, VISIBLE_ROWS); i++) {
+        const item = queue[i];
+        const el = document.createElement("div");
+        el.dataset.row = String(i);
+        el.style.position = "absolute";
+        el.style.left = laneCenters[item.lane];
+        el.style.bottom = `${getRowBottomPx(i)}px`;
+        el.style.width = `${size}px`;
+        el.style.height = `${size * 1.18}px`;
+        el.style.transform = i === 0 ? "translate(-50%, 0) scale(1.03)" : "translate(-50%, 0)";
+        el.style.zIndex = String(20 - i);
+        el.style.transition = "bottom 0.08s ease-out";
+        el.innerHTML = createZombieSVG(item.palette);
+        zombieLayerEl.appendChild(el);
+      }
+    }
+
+    function spawnMuzzleFX(lane) {
+      const laneCenters = ["16.666%", "50%", "83.333%"];
+      const fx = document.createElement("div");
+      fx.className = "muzzle-fx";
+      fx.style.left = laneCenters[lane];
+      fx.style.bottom = `${getRowBottomPx(0) + getZombieSize() * 0.45}px`;
+      fxLayerEl.appendChild(fx);
+      setTimeout(() => fx.remove(), 160);
+    }
+
+    function updateHUD() {
+      timerEl.textContent = String(score);
+      if (score > bestScore) {
+        bestScore = score;
+        bestEl.textContent = bestScore;
+        localStorage.setItem(BEST_KEY, String(bestScore));
+      }
+    }
+
+    function clearCountdown() {
+      if (countdownTimerId) {
+        clearInterval(countdownTimerId);
+        countdownTimerId = null;
+      }
+      if (countdownOverlay) {
+        countdownOverlay.classList.add("hidden");
+      }
+    }
+
+    function triggerTombstoneAnim() {
+      if (!tombstoneCardEl) return;
+      tombstoneCardEl.classList.remove("tombstone-pop");
+      void tombstoneCardEl.offsetWidth;
+      tombstoneCardEl.classList.add("tombstone-pop");
+    }
+
+    function beginTimedCountdown() {
+      clearCountdown();
+      state = "countdown";
+      let count = 3;
+      countdownNumberEl.textContent = String(count);
+      countdownOverlay.classList.remove("hidden");
+      triggerTombstoneAnim();
+
+      countdownTimerId = setInterval(() => {
+        count -= 1;
+        if (count > 0) {
+          countdownNumberEl.textContent = String(count);
+          triggerTombstoneAnim();
+        } else {
+          clearCountdown();
+          state = "playing";
+          lastTickMs = performance.now();
+        }
+      }, 1000);
+    }
+
+    function renderCpsChart(buckets) {
+      if (!resultChartEl) return;
+      const w = 280;
+      const h = 90;
+      const padL = 22;
+      const padR = 8;
+      const padT = 8;
+      const padB = 18;
+      const innerW = w - padL - padR;
+      const innerH = h - padT - padB;
+      const peak = Math.max(1, ...buckets);
+      if (resultChartPeakEl) {
+        resultChartPeakEl.textContent = `峰值 ${Math.max(...buckets)} /s`;
+      }
+
+      const pts = buckets.map((val, idx) => {
+        const x = padL + (idx / Math.max(1, buckets.length - 1)) * innerW;
+        const y = padT + innerH - (val / peak) * innerH;
+        return { x, y, val };
+      });
+
+      const linePath = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+      const areaPath = `${linePath} L${(padL + innerW).toFixed(1)},${(padT + innerH).toFixed(1)} L${padL},${(padT + innerH).toFixed(1)} Z`;
+
+      resultChartEl.innerHTML = `
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + innerH}" stroke="rgba(255,255,255,0.2)" stroke-width="1"/>
+        <line x1="${padL}" y1="${padT + innerH}" x2="${padL + innerW}" y2="${padT + innerH}" stroke="rgba(255,255,255,0.25)" stroke-width="1"/>
+        <text x="${padL - 4}" y="${padT + 5}" text-anchor="end" fill="rgba(255,255,255,0.55)" font-size="9">${peak}</text>
+        <text x="${padL - 4}" y="${padT + innerH}" text-anchor="end" fill="rgba(255,255,255,0.55)" font-size="9">0</text>
+        <text x="${padL}" y="${h - 3}" text-anchor="start" fill="rgba(255,255,255,0.5)" font-size="9">0s</text>
+        <text x="${padL + innerW / 2}" y="${h - 3}" text-anchor="middle" fill="rgba(255,255,255,0.5)" font-size="9">15s</text>
+        <text x="${padL + innerW}" y="${h - 3}" text-anchor="end" fill="rgba(255,255,255,0.5)" font-size="9">30s</text>
+        <path d="${areaPath}" fill="rgba(232,101,255,0.22)"/>
+        <path d="${linePath}" fill="none" stroke="#e865ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      `;
+    }
+
+    function renderTargetRows() {
+      if (!resultTargetsEl) return;
+      const targets = [40000, 65000, 100000];
+      resultTargetsEl.innerHTML = targets
+        .map((t) => {
+          const needKills = Math.ceil(getKillsForTargetScore(t));
+          const needCps = (needKills / TIMED_SECONDS).toFixed(2);
+          return `
+            <div class="flex items-center justify-between tabular-nums">
+              <span class="text-white/75">${t.toLocaleString()} 分 (${needKills} 隻)</span>
+              <span class="text-[#fff176]">需 ${needCps} CPS</span>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function addEstimatedScore() {
+      // 保留函式名稱相容呼叫，改由分段線性公式統一換算
+    }
+
+    function generateCoachFeedback(buckets, missCount, lostKills) {
+      const early = buckets.slice(0, 10).reduce((a, b) => a + b, 0) / 10;
+      const mid = buckets.slice(10, 20).reduce((a, b) => a + b, 0) / 10;
+      const late = buckets.slice(20, 30).reduce((a, b) => a + b, 0) / 10;
+
+      const phases = [
+        { name: "前段 (0-10s)", val: early },
+        { name: "中段 (10-20s)", val: mid },
+        { name: "後段 (20-30s)", val: late }
+      ];
+      phases.sort((a, b) => a.val - b.val);
+      const weakest = phases[0];
+      const strongest = phases[2];
+
+      const lines = [
+        `<div class="text-[#fff176] mb-1">教練評語</div>`,
+        `<div>前 ${early.toFixed(1)} / 中 ${mid.toFixed(1)} / 後 ${late.toFixed(1)} CPS</div>`
+      ];
+
+      if (strongest.val - weakest.val >= 1.0) {
+        lines.push(`<div>${strongest.name}發揮最好，建議加強 <b>${weakest.name}</b> 的節奏穩定度。</div>`);
+      } else {
+        lines.push(`<div>三段速度很平均！想再突破可以試著提高整體出槍頻率。</div>`);
+      }
+
+      if (missCount >= 4) {
+        lines.push(`<div class="text-[#ff6b6b]">按錯 ${missCount} 次，約少打 <b>${lostKills}</b> 隻，先求穩再加速會更賺！</div>`);
+      } else if (missCount >= 1) {
+        lines.push(`<div>按錯 ${missCount} 次（約少打 ${lostKills} 隻），把這幾次失誤省下來分數就能再跳一階！</div>`);
+      } else {
+        lines.push(`<div class="text-[#6ee787]">零失誤超穩！可以放心把速度再往上推！</div>`);
+      }
+
+      return lines.join("");
+    }
+
+    function finishTimedGame() {
+      stopDemoLoop();
+      state = "gameover";
+      timeRemaining = 0;
+      updateTimerDisplay();
+      const est = calculateOriginalScore(score);
+      const avgCps = score / TIMED_SECONDS;
+      const peakCps = Math.max(maxCPS, ...cpsBuckets);
+      const wastedSec = missCount * jumpDurationSec;
+      const lostKills = Math.round(wastedSec * avgCps);
+      resultScoreEl.textContent = String(score);
+      if (resultEstScoreEl) {
+        resultEstScoreEl.textContent = est.toLocaleString();
+      }
+      if (resultAvgCpsEl) {
+        resultAvgCpsEl.textContent = avgCps.toFixed(2);
+      }
+      resultMaxCpsEl.textContent = peakCps.toFixed(1);
+      if (resultMissCountEl) {
+        resultMissCountEl.textContent = String(missCount);
+      }
+      if (resultMissLostEl) {
+        resultMissLostEl.textContent = String(lostKills);
+      }
+      renderCpsChart(cpsBuckets);
+      renderTargetRows();
+      if (resultCoachEl) {
+        resultCoachEl.innerHTML = generateCoachFeedback(cpsBuckets, missCount, lostKills);
+      }
+      resultOverlay.classList.remove("hidden");
+
+      // 防誤觸：結算後鎖定「再玩一次」按鈕 0.8 秒
+      if (restartUnlockTimerId) clearTimeout(restartUnlockTimerId);
+      restartBtn.disabled = true;
+      restartBtn.classList.add("opacity-50", "pointer-events-none");
+      restartUnlockTimerId = setTimeout(() => {
+        restartBtn.disabled = false;
+        restartBtn.classList.remove("opacity-50", "pointer-events-none");
+      }, 800);
+    }
+
+    function startGame() {
+      clearCountdown();
+      stopDemoLoop();
+      if (restartUnlockTimerId) {
+        clearTimeout(restartUnlockTimerId);
+        restartUnlockTimerId = null;
+      }
+      restartBtn.disabled = false;
+      restartBtn.classList.remove("opacity-50", "pointer-events-none");
+      score = 0;
+      missCount = 0;
+      estScore = 0;
+      combo = 0;
+      lastHitMs = 0;
+      hitTimestamps = [];
+      cpsBuckets = new Array(TIMED_SECONDS).fill(0);
+      missLock = false;
+      timeRemaining = TIMED_SECONDS;
+      practiceElapsed = 0;
+      lastTickMs = performance.now();
+      pauseOverlay.classList.add("hidden");
+      resultOverlay.classList.add("hidden");
+      applyModeUI();
+      applyJumpDuration(jumpDurationSec);
+      applyColorStep(colorChangeStep);
+      applyDemoCPS(demoCPS);
+      initQueue();
+      updateHUD();
+      updateTimerDisplay();
+      updateCPS();
+      renderQueue();
+
+      if (gameMode === "timed") {
+        beginTimedCountdown();
+      } else {
+        state = "playing";
+        if (gameMode === "demo") {
+          startDemoLoop();
+        }
+      }
+    }
+
+    function handleShoot(lane, fromDemo = false) {
+      if (state !== "playing" || missLock) return;
+      if (gameMode === "demo" && !fromDemo) return;
+
+      const targetLane = queue[0].lane;
+      if (lane === targetLane) {
+        playShootSound();
+        score += 1;
+        combo += 1;
+        addEstimatedScore();
+        if (gameMode === "timed" || gameMode === "demo") {
+          const elapsedSec = Math.min(TIMED_SECONDS - 1, Math.max(0, Math.floor(TIMED_SECONDS - timeRemaining)));
+          cpsBuckets[elapsedSec] += 1;
+        }
+        hitTimestamps.push(performance.now());
+        updateHUD();
+        updateCPS();
+        queue.shift();
+        queue.push(createZombieItem());
+        renderQueue();
+      } else {
+        // 無限練習：沒打到不結束，最前排殭屍上下跳動自訂秒數後繼續
+        playMissSound();
+        missCount += 1;
+        combo = 0;
+        lastHitMs = 0;
+
+        const frontZombie = zombieLayerEl.querySelector('[data-row="0"]');
+        if (frontZombie && !missLock) {
+          missLock = true;
+          frontZombie.classList.remove("zombie-miss-jump");
+          void frontZombie.offsetWidth;
+          frontZombie.classList.add("zombie-miss-jump");
+          setTimeout(() => {
+            frontZombie.classList.remove("zombie-miss-jump");
+            missLock = false;
+          }, Math.round(jumpDurationSec * 1000) + 20);
+        }
+      }
+    }
+
+    // ---------- 綁定按鈕與鍵盤事件 ----------
+    function bindLaneTrigger(el, lane, withPressClass) {
+      el.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        if (withPressClass) el.classList.add("is-pressed");
+        else if (shootBtns[lane]) shootBtns[lane].classList.add("is-pressed");
+        handleShoot(lane);
+      });
+      const release = () => {
+        if (withPressClass) el.classList.remove("is-pressed");
+        else if (shootBtns[lane]) shootBtns[lane].classList.remove("is-pressed");
+      };
+      el.addEventListener("pointerup", release);
+      el.addEventListener("pointerleave", release);
+      el.addEventListener("pointercancel", release);
+    }
+
+    shootBtns.forEach((btn) => {
+      bindLaneTrigger(btn, Number(btn.dataset.lane), true);
+    });
+
+    laneHitZones.forEach((zone) => {
+      bindLaneTrigger(zone, Number(zone.dataset.lane), false);
+    });
+
+    const keyToLane = {
+      "1": 0, "a": 0, "A": 0, "ArrowLeft": 0,
+      "2": 1, "s": 1, "S": 1, "ArrowDown": 1,
+      "3": 2, "d": 2, "D": 2, "ArrowRight": 2
+    };
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" || e.key === "p" || e.key === "P") {
+        togglePause();
+        return;
+      }
+      if (e.repeat) return;
+      if (Object.prototype.hasOwnProperty.call(keyToLane, e.key)) {
+        const lane = keyToLane[e.key];
+        const btn = shootBtns[lane];
+        if (btn) {
+          btn.classList.add("is-pressed");
+          setTimeout(() => btn.classList.remove("is-pressed"), 70);
+        }
+        handleShoot(lane);
+      }
+    });
+
+    function togglePause() {
+      if (state === "playing") {
+        state = "paused";
+        pauseOverlay.classList.remove("hidden");
+      } else if (state === "paused") {
+        state = "playing";
+        lastTickMs = performance.now();
+        pauseOverlay.classList.add("hidden");
+      }
+    }
+
+    pauseBtn.addEventListener("click", togglePause);
+    resumeBtn.addEventListener("click", togglePause);
+    pauseRestartBtn.addEventListener("click", startGame);
+    restartBtn.addEventListener("click", startGame);
+
+    modeTimedBtn.addEventListener("click", () => {
+      gameMode = "timed";
+      localStorage.setItem(MODE_KEY, gameMode);
+      startGame();
+    });
+
+    modePracticeBtn.addEventListener("click", () => {
+      gameMode = "practice";
+      localStorage.setItem(MODE_KEY, gameMode);
+      startGame();
+    });
+
+    modeDemoBtn.addEventListener("click", () => {
+      gameMode = "demo";
+      localStorage.setItem(MODE_KEY, gameMode);
+      startGame();
+    });
+
+    if (demoCpsSlider) {
+      demoCpsSlider.addEventListener("input", (e) => {
+        applyDemoCPS(Number(e.target.value));
+      });
+    }
+
+    if (jumpSlider) {
+      jumpSlider.addEventListener("input", (e) => {
+        applyJumpDuration(Number(e.target.value));
+      });
+    }
+
+    if (colorStepSlider) {
+      colorStepSlider.addEventListener("input", (e) => {
+        applyColorStep(Number(e.target.value));
+      });
+    }
+
+    setInterval(() => {
+      const now = performance.now();
+      const dt = Math.max(0, (now - lastTickMs) / 1000);
+      lastTickMs = now;
+
+      if (state === "playing") {
+        if (gameMode === "timed" || gameMode === "demo") {
+          timeRemaining -= dt;
+          if (timeRemaining <= 0) {
+            finishTimedGame();
+          }
+        } else {
+          practiceElapsed += dt;
+        }
+        updateTimerDisplay();
+      }
+      updateCPS();
+    }, 100);
+
+    window.addEventListener("resize", () => {
+      renderQueue();
+    });
+
+    // 確保不論預覽器是否已觸發 load 事件，都能立刻啟動遊戲
+    if (document.readyState === "complete" || document.readyState === "interactive") {
+      startGame();
+    } else {
+      window.addEventListener("load", () => {
+        startGame();
+      });
+    }
+  </script>
+</body>
+</html>
