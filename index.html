@@ -523,7 +523,7 @@
     const CURVE_HISTORY_KEY = "shoot_zombie_curve_history";
     const MAX_CURVE_HISTORY = 5;
     const TIMED_SECONDS = 30;
-    const SCORE_CURVE_EXP = 4.59;
+    const SCORE_CURVE_EXP = 3.2;
 
     let state = "playing"; // countdown | playing | paused | gameover
     let gameMode = localStorage.getItem(MODE_KEY) || "timed";
@@ -768,15 +768,22 @@
     function calculateOriginalScore(kills) {
       if (kills <= 0) return 0;
       const step = Math.max(1, colorChangeStep);
-      const refKills = step * 3.5;
-      return Math.round(65000 * Math.pow(kills / refKills, SCORE_CURVE_EXP));
+      const refKills = Math.max(1, step * 4.0 - 3);
+      return Math.round(74140 * Math.pow(kills / refKills, SCORE_CURVE_EXP));
     }
 
     function getKillsForTargetScore(targetScore) {
       if (targetScore <= 0) return 0;
       const step = Math.max(1, colorChangeStep);
-      const refKills = step * 3.5;
-      return refKills * Math.pow(targetScore / 65000, 1 / SCORE_CURVE_EXP);
+      const refKills = Math.max(1, step * 4.0 - 3);
+      return refKills * Math.pow(targetScore / 74140, 1 / SCORE_CURVE_EXP);
+    }
+
+    function getKillsForTargetScore(targetScore) {
+      if (targetScore <= 0) return 0;
+      const step = Math.max(1, colorChangeStep);
+      const refKills = step * 4.0;
+      return refKills * Math.pow(targetScore / 74000, 1 / SCORE_CURVE_EXP);
     }
 
     function applyModeUI() {
@@ -1186,7 +1193,6 @@
         resultMissLostEl.textContent = String(lostKills);
       }
 
-      // 僅限時模式寫入最近 5 局曲線紀錄，並計算平均曲線
       // 僅限時模式寫入最近 5 局曲線紀錄，並取得完整歷史曲線用於疊圖對比
       let avgBuckets = null;
       let historyRuns = null;
