@@ -86,6 +86,10 @@
       padding: 0;
       cursor: pointer;
       touch-action: manipulation;
+      transition: transform 0.05s ease;
+    }
+    .shoot-btn.is-pressed {
+      transform: scale(0.92);
     }
 
     /* 粗黑邊黃字 shoot */
@@ -178,6 +182,16 @@
 
     <!-- 殭屍隊列遊戲區（彈性高度，確保底部殭屍完整顯示不切到） -->
     <div id="playfield" class="relative w-full flex-1 min-h-0 z-10 overflow-visible" style="padding-bottom: 18px;">
+      <!-- 頂端正中央半透明放大即時提示（預設隱藏，可在暫停設定開啟） -->
+      <div id="live-coach-hud" class="hidden absolute top-1 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex flex-col items-center gap-0.5 max-w-[94%]">
+        <div id="live-coach-pill" class="bg-black/45 backdrop-blur-[2px] border border-white/25 rounded-2xl px-4 py-1 shadow-lg flex items-center gap-2.5 whitespace-nowrap">
+          <span id="live-pace-arrow" class="text-2xl leading-none font-black text-[#fff176] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">● 準備</span>
+          <span id="live-pace-delta" class="text-xs font-black text-white/85 tabular-nums drop-shadow"></span>
+          <span id="live-pattern-warn" class="hidden text-xl leading-none font-black text-[#fde047] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] pl-2 border-l border-white/30"></span>
+        </div>
+        <div id="live-preview-warn" class="hidden bg-black/35 backdrop-blur-[1px] rounded-full px-2.5 py-0.5 text-[11px] font-black text-white/90 tracking-wide whitespace-nowrap drop-shadow"></div>
+      </div>
+
       <!-- 動態殭屍容器 -->
       <div id="zombie-layer" class="absolute inset-0 pointer-events-none"></div>
       <!-- 特效容器 -->
@@ -279,8 +293,8 @@
     </div>
 
     <!-- 限時模式結算覆蓋層 -->
-    <div id="result-overlay" class="hidden absolute inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <div class="bg-[#231d0c] border-[4px] border-[#8b5a2b] rounded-2xl px-5 py-4 flex flex-col items-center gap-2.5 shadow-2xl w-full max-w-[340px]">
+    <div id="result-overlay" class="hidden absolute inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto">
+      <div class="bg-[#231d0c] border-[4px] border-[#8b5a2b] rounded-2xl px-5 py-4 flex flex-col items-center gap-2.5 shadow-2xl w-full max-w-[348px] max-h-[92dvh] overflow-y-auto">
         <div class="text-xl font-black text-[#fff176] tracking-widest">TIME UP</div>
         <div class="flex items-baseline gap-3">
           <div class="text-5xl font-black text-white tabular-nums" id="result-score">0</div>
@@ -304,7 +318,7 @@
           </div>
         </div>
 
-        <!-- 30 秒 CPS 折線圖（支援長按／拖曳查看數值，並疊加近 5 局平均） -->
+        <!-- 30 秒 CPS 折線圖（支援長按／拖曳查看數值，並疊加近 5 局曲線與可點擊紅點） -->
         <div class="w-full bg-[#1b1815]/90 border border-[#8b5a2b]/70 rounded-xl p-2">
           <div class="flex items-center justify-between text-[10px] font-bold text-white/70 mb-1">
             <span id="result-chart-legend">每秒 CPS (長按看數值)</span>
@@ -312,6 +326,15 @@
           </div>
           <svg id="result-cps-chart" viewBox="0 0 280 90" class="w-full h-24 overflow-visible touch-none cursor-crosshair"></svg>
           <div id="result-chart-readout" class="mt-1 text-[10px] font-bold text-white/65 text-center tabular-nums">長按或滑動曲線查看每秒確切值</div>
+        </div>
+
+        <!-- 點擊紅點後展開的當下失誤局面截圖回顧（預設隱藏，只顯示本局） -->
+        <div id="result-miss-review" class="hidden w-full bg-[#1b1815]/95 border border-[#ff6b6b]/70 rounded-xl p-2.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <div id="result-miss-review-title" class="text-[11px] font-black text-[#ff6b6b]">當下失誤截圖回顧</div>
+            <button id="close-miss-review-btn" type="button" class="px-2 py-0.5 rounded bg-[#2d1c1c] border border-[#ff6b6b]/40 text-[10px] font-bold text-white/80 active:scale-95 transition">收起</button>
+          </div>
+          <div id="result-miss-list" class="flex flex-col gap-2 max-h-44 overflow-y-auto pr-0.5"></div>
         </div>
 
         <!-- 目標分數所需 CPS -->
@@ -325,8 +348,8 @@
     </div>
 
     <!-- 暫停與設定覆蓋層 -->
-    <div id="pause-overlay" class="hidden absolute inset-0 z-40 bg-black/65 backdrop-blur-sm flex items-center justify-center p-6">
-      <div class="bg-[#231d0c] border-[4px] border-[#8b5a2b] rounded-2xl px-8 py-6 flex flex-col items-center gap-4 shadow-2xl w-full max-w-[300px]">
+    <div id="pause-overlay" class="hidden absolute inset-0 z-40 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-[#231d0c] border-[4px] border-[#8b5a2b] rounded-2xl px-6 py-5 flex flex-col items-center gap-3 shadow-2xl w-full max-w-[310px] max-h-[90dvh] overflow-y-auto">
         <div class="text-2xl font-black text-white tracking-widest">PAUSED</div>
         <!-- 歷史最高 CPS -->
         <div class="w-full bg-[#1b1815]/90 border border-[#8b5a2b]/70 rounded-xl px-3 py-1.5 flex items-center justify-between text-xs font-bold gap-2">
@@ -343,8 +366,8 @@
           <button id="mode-demo-btn" class="py-2 rounded-xl font-black text-xs border-[2px] border-black transition">示範模式</button>
         </div>
         <!-- 示範模式 CPS 設定 -->
-        <div id="demo-cps-control" class="hidden w-full flex flex-col gap-1.5 text-center">
-          <label for="demo-cps-slider" class="text-sm font-bold text-[#c77dff]">
+        <div id="demo-cps-control" class="hidden w-full flex flex-col gap-1 text-center">
+          <label for="demo-cps-slider" class="text-xs font-bold text-[#c77dff]">
             示範速度：<span id="demo-cps-label">5</span> CPS
           </label>
           <input
@@ -358,8 +381,8 @@
           />
         </div>
         <!-- 跳動時間設定 -->
-        <div class="w-full flex flex-col gap-1.5 text-center">
-          <label for="jump-duration-slider" class="text-sm font-bold text-[#fff176]">
+        <div class="w-full flex flex-col gap-1 text-center">
+          <label for="jump-duration-slider" class="text-xs font-bold text-[#fff176]">
             跳動時間：<span id="jump-duration-label">0.80</span> 秒
           </label>
           <input
@@ -373,8 +396,8 @@
           />
         </div>
         <!-- 換色隻數設定 -->
-        <div class="w-full flex flex-col gap-1.5 text-center">
-          <label for="color-step-slider" class="text-sm font-bold text-[#fff176]">
+        <div class="w-full flex flex-col gap-1 text-center">
+          <label for="color-step-slider" class="text-xs font-bold text-[#fff176]">
             換色隻數：<span id="color-step-label">50</span> 隻
           </label>
           <input
@@ -388,8 +411,8 @@
           />
         </div>
         <!-- 殭屍大小設定 -->
-        <div class="w-full flex flex-col gap-1.5 text-center">
-          <label for="zombie-scale-slider" class="text-sm font-bold text-[#fff176]">
+        <div class="w-full flex flex-col gap-1 text-center">
+          <label for="zombie-scale-slider" class="text-xs font-bold text-[#fff176]">
             殭屍大小：<span id="zombie-scale-label">85</span>%
           </label>
           <input
@@ -402,7 +425,27 @@
             class="w-full accent-[#e865ff] cursor-pointer"
           />
         </div>
-        <div class="w-full flex gap-2 justify-center">
+        <!-- 即時提示開關 -->
+        <div class="w-full bg-[#1b1815]/90 border border-[#8b5a2b]/70 rounded-xl px-3 py-1.5 flex items-center justify-between text-xs font-bold">
+          <span class="text-[#fff176]">即時提示（配速 / 轉折）</span>
+          <button id="live-coach-toggle-btn" type="button" class="px-3 py-1 rounded-lg text-xs font-black border-[2px] border-black bg-[#1b1815] text-white/70 active:scale-95 transition">關閉</button>
+        </div>
+        <!-- 目標分數設定 -->
+        <div class="w-full flex flex-col gap-1 text-center">
+          <label for="target-score-slider" class="text-xs font-bold text-[#fff176]">
+            目標分數：<span id="target-score-label">74,140</span> (<span id="target-cps-label">6.57</span> /s)
+          </label>
+          <input
+            id="target-score-slider"
+            type="range"
+            min="30000"
+            max="120000"
+            step="1000"
+            value="74140"
+            class="w-full accent-[#6ee787] cursor-pointer"
+          />
+        </div>
+        <div class="w-full flex gap-2 justify-center pt-1">
           <button id="pause-restart-btn" class="px-5 py-3 rounded-xl bg-[#4c1d95] text-white font-black text-base border-[3px] border-black shadow active:scale-95 transition">重玩</button>
           <button id="pause-stats-btn" class="hidden px-4 py-3 rounded-xl bg-[#1b1815] text-[#fff176] font-black text-sm border-[3px] border-black shadow active:scale-95 transition">數據</button>
           <button id="resume-btn" class="px-8 py-3 rounded-xl bg-[#e865ff] text-black font-black text-lg border-[3px] border-black shadow active:scale-95 transition">繼續</button>
@@ -420,6 +463,8 @@
       { skin: "#6ee787", dark: "#1f7a38", nose: "#4ade80" }, // 綠
       { skin: "#fde047", dark: "#a16207", nose: "#eab308" }  // 黃
     ];
+
+    const LANE_LABELS = ["左欄", "中欄", "右欄"];
 
     function getCurrentPalette() {
       const idx = Math.floor(score / 30) % ZOMBIE_PALETTES.length;
@@ -515,22 +560,40 @@
       osc.stop(now + 0.16);
     }
 
+    // ---------- localStorage 安全讀取 ----------
+    function readSafeNum(key, fallback, minVal, maxVal) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw === null || raw === "") return fallback;
+        const n = Number(raw);
+        if (!Number.isFinite(n)) return fallback;
+        if (typeof minVal === "number" && n < minVal) return minVal;
+        if (typeof maxVal === "number" && n > maxVal) return maxVal;
+        return n;
+      } catch {
+        return fallback;
+      }
+    }
+
     // ---------- 遊戲狀態與常數 ----------
     const VISIBLE_ROWS = 6;
     const BEST_KEY = "shoot_zombie_endless_best";
     const MAX_CPS_KEY = "shoot_zombie_max_cps";
     const MODE_KEY = "shoot_zombie_mode";
     const CURVE_HISTORY_KEY = "shoot_zombie_curve_history";
+    const LIVE_COACH_KEY = "shoot_zombie_live_coach";
+    const TARGET_SCORE_KEY = "shoot_zombie_target_score";
     const MAX_CURVE_HISTORY = 5;
     const TIMED_SECONDS = 30;
     const SCORE_CURVE_EXP = 3.2;
 
     let state = "playing"; // countdown | playing | paused | gameover
     let gameMode = localStorage.getItem(MODE_KEY) || "timed";
+    if (!["timed", "practice", "demo"].includes(gameMode)) gameMode = "timed";
     let score = 0;
-    let bestScore = Number(localStorage.getItem(BEST_KEY) || "0");
+    let bestScore = readSafeNum(BEST_KEY, 0, 0, 999999);
     let sessionMaxCPS = 0;
-    let historyMaxCPS = Number(localStorage.getItem(MAX_CPS_KEY) || "0");
+    let historyMaxCPS = readSafeNum(MAX_CPS_KEY, 0, 0, 999);
     let queue = [];
     let spawnedCount = 0;
     let missLock = false;
@@ -538,12 +601,15 @@
     let estScore = 0;
     let combo = 0;
     let lastHitMs = 0;
+    let lastHitLane = null;
     let restartUnlockTimerId = null;
     let viewingPracticeStats = false;
-    let jumpDurationSec = Number(localStorage.getItem("shoot_zombie_jump_sec") || "0.8");
-    let colorChangeStep = Number(localStorage.getItem("shoot_zombie_color_step") || "50");
-    let zombieScalePct = Number(localStorage.getItem("shoot_zombie_scale_pct") || "85");
-    let demoCPS = Number(localStorage.getItem("shoot_zombie_demo_cps") || "5");
+    let jumpDurationSec = readSafeNum("shoot_zombie_jump_sec", 0.8, 0.2, 1.5);
+    let colorChangeStep = readSafeNum("shoot_zombie_color_step", 50, 10, 100);
+    let zombieScalePct = readSafeNum("shoot_zombie_scale_pct", 85, 60, 130);
+    let demoCPS = readSafeNum("shoot_zombie_demo_cps", 5, 1, 15);
+    let liveCoachEnabled = localStorage.getItem(LIVE_COACH_KEY) === "1";
+    let targetScoreGoal = readSafeNum(TARGET_SCORE_KEY, 74140, 30000, 120000);
     let demoTimerId = null;
     let demoNextShotMs = 0;
     let hitTimestamps = [];
@@ -551,6 +617,10 @@
     let missBuckets = new Array(TIMED_SECONDS).fill(0);
     let practiceBuckets = [];
     let practiceMissBuckets = [];
+    let missSnapshots = [];
+    let practiceMissSnapshots = [];
+    let activeMissSnapshots = [];
+    let selectedMissSec = null;
     let timeRemaining = TIMED_SECONDS;
     let practiceElapsed = 0;
     let lastTickMs = 0;
@@ -593,6 +663,10 @@
     const resultChartLegendEl = document.getElementById("result-chart-legend");
     const resultChartReadoutEl = document.getElementById("result-chart-readout");
     const resultChartPeakEl = document.getElementById("result-chart-peak");
+    const resultMissReviewEl = document.getElementById("result-miss-review");
+    const resultMissReviewTitleEl = document.getElementById("result-miss-review-title");
+    const closeMissReviewBtn = document.getElementById("close-miss-review-btn");
+    const resultMissListEl = document.getElementById("result-miss-list");
     const resultTargetsEl = document.getElementById("result-targets");
     const resultCoachEl = document.getElementById("result-coach");
     const restartBtn = document.getElementById("restart-btn");
@@ -602,6 +676,16 @@
     const colorStepLabel = document.getElementById("color-step-label");
     const zombieScaleSlider = document.getElementById("zombie-scale-slider");
     const zombieScaleLabel = document.getElementById("zombie-scale-label");
+    const liveCoachHudEl = document.getElementById("live-coach-hud");
+    const liveCoachPillEl = document.getElementById("live-coach-pill");
+    const livePaceArrowEl = document.getElementById("live-pace-arrow");
+    const livePaceDeltaEl = document.getElementById("live-pace-delta");
+    const livePatternWarnEl = document.getElementById("live-pattern-warn");
+    const livePreviewWarnEl = document.getElementById("live-preview-warn");
+    const liveCoachToggleBtn = document.getElementById("live-coach-toggle-btn");
+    const targetScoreSlider = document.getElementById("target-score-slider");
+    const targetScoreLabel = document.getElementById("target-score-label");
+    const targetCpsLabel = document.getElementById("target-cps-label");
     const shootBtns = document.querySelectorAll(".shoot-btn");
     const laneHitZones = document.querySelectorAll(".lane-hit-zone");
 
@@ -615,7 +699,103 @@
       }
     }
 
-    function renderCpsChart(buckets, historyRuns = null, missArr = null) {
+    function selectChartMissRing(secIdx) {
+      const ring = document.getElementById("chart-selected-ring");
+      if (!ring || !activeChartState) return;
+      const p = activeChartState.pts[secIdx];
+      const m = activeChartState.missArr ? Number(activeChartState.missArr[secIdx] || 0) : 0;
+      if (!p || m <= 0) {
+        ring.style.display = "none";
+        return;
+      }
+      const r = Math.min(4.8, 2.6 + (m - 1) * 0.9) + 2.8;
+      ring.setAttribute("cx", p.x.toFixed(1));
+      ring.setAttribute("cy", p.y.toFixed(1));
+      ring.setAttribute("r", r.toFixed(1));
+      ring.style.display = "inline";
+    }
+
+    function renderMissSnapshotsForSec(secIdx) {
+      if (!resultMissReviewEl || !resultMissListEl || !resultMissReviewTitleEl) return;
+      const items = activeMissSnapshots.filter((snap) => snap.secIdx === secIdx);
+      if (items.length === 0) {
+        selectedMissSec = null;
+        selectChartMissRing(-1);
+        resultMissReviewEl.classList.add("hidden");
+        return;
+      }
+      selectedMissSec = secIdx;
+      selectChartMissRing(secIdx);
+      resultMissReviewTitleEl.textContent = `第 ${secIdx + 1} 秒失誤截圖回顧（本局共 ${items.length} 次）`;
+      resultMissListEl.innerHTML = items
+        .map((snap) => {
+          // 還原當下三欄前景 3 隻殭屍（上=row 2, 中=row 1, 下=row 0 正解目標）
+          const rowsHtml = [2, 1, 0]
+            .map((r) => {
+              const z = snap.upcoming[r];
+              const isTargetRow = r === 0;
+              const cellsHtml = [0, 1, 2]
+                .map((lane) => {
+                  const hasZombie = z && z.lane === lane;
+                  const isTarget = isTargetRow && lane === snap.target;
+                  const isPressed = isTargetRow && lane === snap.pressed;
+
+                  let boxCls = "relative h-8 rounded border flex items-center justify-center overflow-hidden ";
+                  if (isTarget) {
+                    boxCls += "bg-[#1f7a38]/35 border-[#6ee787] border-2";
+                  } else if (isPressed) {
+                    boxCls += "bg-[#a82424]/45 border-[#ff6b6b] border-2";
+                  } else {
+                    boxCls += "bg-black/35 border-white/10";
+                  }
+
+                  const zombieHtml = hasZombie
+                    ? `<div class="w-6 h-7 pointer-events-none ${isTargetRow ? "" : "opacity-80"}">${createZombieSVG(z.palette)}</div>`
+                    : "";
+
+                  const badgeHtml = isTarget
+                    ? `<span class="absolute top-0 right-0 px-1 text-[8px] leading-tight font-black bg-[#6ee787] text-black rounded-bl">正</span>`
+                    : isPressed
+                      ? `<span class="absolute inset-0 flex items-center justify-center text-[10px] font-black text-white bg-[#ff4d4f]/55 drop-shadow">誤×</span>`
+                      : "";
+
+                  return `<div class="${boxCls}">${zombieHtml}${badgeHtml}</div>`;
+                })
+                .join("");
+              return `<div class="grid grid-cols-3 gap-1">${cellsHtml}</div>`;
+            })
+            .join("");
+
+          const prevText = snap.prevLane !== null ? `上一隻：${LANE_LABELS[snap.prevLane]}` : "首隻失誤";
+          const typeColor =
+            snap.type === "殘影失誤"
+              ? "bg-[#f59e0b]/25 text-[#fde047] border-[#f59e0b]/50"
+              : snap.type === "搶拍失誤"
+                ? "bg-[#a855f7]/25 text-[#e9d5ff] border-[#c084fc]/50"
+                : "bg-[#ef4444]/25 text-[#fecaca] border-[#ff6b6b]/50";
+
+          return `
+            <div class="flex items-center gap-2.5 bg-[#231d0c] border border-[#8b5a2b]/65 rounded-xl p-2">
+              <div class="w-[88px] shrink-0 bg-[#3a2f06]/70 border border-[#8b5a2b]/60 rounded-lg p-1 flex flex-col gap-0.5">
+                ${rowsHtml}
+              </div>
+              <div class="flex-1 min-w-0 flex flex-col gap-1 text-[10px] leading-snug">
+                <div class="flex items-center flex-wrap gap-1.5">
+                  <span class="text-[#fff176] font-black tabular-nums">${snap.timeSec.toFixed(1)}s</span>
+                  <span class="px-1.5 py-0.5 rounded border text-[9px] font-black ${typeColor}">${snap.type}</span>
+                </div>
+                <div class="text-white/90 font-bold">誤按 <span class="text-[#ff6b6b]">${LANE_LABELS[snap.pressed]}</span> → 正解 <span class="text-[#6ee787]">${LANE_LABELS[snap.target]}</span></div>
+                <div class="text-white/65 font-bold">${prevText}</div>
+                <div class="text-white/80">${snap.desc}</div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+      resultMissReviewEl.classList.remove("hidden");
+    }
+
+    function renderCpsChart(buckets, historyRuns = null, missArr = null, snapshotsForRun = null) {
       if (!resultChartEl) return;
       const w = 280;
       const h = 90;
@@ -630,6 +810,10 @@
       const maxCur = Math.max(0, ...buckets);
       const maxHist = hasHistory ? Math.max(0, ...validRuns.flat()) : 0;
       const peak = Math.max(1, maxCur, maxHist);
+      const totalMissInArr = Array.isArray(missArr) ? missArr.reduce((a, b) => a + Number(b || 0), 0) : 0;
+
+      activeMissSnapshots = Array.isArray(snapshotsForRun) ? snapshotsForRun : [];
+      selectedMissSec = null;
 
       if (resultChartPeakEl) {
         resultChartPeakEl.textContent = `峰值 ${maxCur} /s`;
@@ -640,7 +824,9 @@
           : `每秒 CPS (長按看數值)`;
       }
       if (resultChartReadoutEl) {
-        resultChartReadoutEl.textContent = "長按或滑動曲線查看每秒確切值";
+        resultChartReadoutEl.textContent = totalMissInArr > 0
+          ? "長按看數值 · 點紅點回顧失誤截圖"
+          : "長按或滑動曲線查看每秒確切值";
       }
 
       const pts = buckets.map((val, idx) => {
@@ -671,15 +857,20 @@
           .join("");
       }
 
-      // 失誤標記紅點
+      // 失誤標記紅點（外加透明大感應圈方便手機點擊）
       let missDotsSvg = "";
       if (Array.isArray(missArr)) {
         missDotsSvg = pts
           .map((p, i) => {
             const m = Number(missArr[i] || 0);
             if (m <= 0) return "";
-            const r = Math.min(4.8, 2.6 + (m - 1) * 0.9);
-            return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r.toFixed(1)}" fill="#ff4d4f" stroke="#1b1815" stroke-width="1"/>`;
+            const r = Math.min(4.8, 2.8 + (m - 1) * 0.9);
+            return `
+              <g class="miss-dot-group">
+                <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r.toFixed(1)}" fill="#ff4d4f" stroke="#1b1815" stroke-width="1"/>
+                <circle class="miss-dot-hit cursor-pointer" data-sec="${i}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="10.5" fill="transparent"/>
+              </g>
+            `;
           })
           .join("");
       }
@@ -698,6 +889,7 @@
         ${historyLinesSvg}
         <path d="${linePath}" fill="none" stroke="#e865ff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
         ${missDotsSvg}
+        <circle id="chart-selected-ring" cx="0" cy="0" r="6" fill="none" stroke="#ffffff" stroke-width="1.6" style="display:none"/>
         <g id="chart-hover-layer" style="display:none">
           <line id="chart-hover-line" x1="0" y1="${padT}" x2="0" y2="${padT + innerH}" stroke="rgba(255,255,255,0.65)" stroke-width="1" stroke-dasharray="2 2"/>
           <circle id="chart-hover-dot-cur" cx="0" cy="0" r="3.5" fill="#e865ff" stroke="#fff" stroke-width="1.2"/>
@@ -705,13 +897,19 @@
       `;
     }
 
-    function updateChartReadoutAtClientX(clientX) {
-      if (!activeChartState || !resultChartEl) return;
+    function getChartIndexAtClientX(clientX) {
+      if (!activeChartState || !resultChartEl) return -1;
       const rect = resultChartEl.getBoundingClientRect();
-      if (!rect.width) return;
+      if (!rect.width) return -1;
       const svgX = ((clientX - rect.left) / rect.width) * 280;
       const ratio = Math.max(0, Math.min(1, (svgX - activeChartState.padL) / activeChartState.innerW));
-      const idx = Math.round(ratio * Math.max(0, activeChartState.pts.length - 1));
+      return Math.round(ratio * Math.max(0, activeChartState.pts.length - 1));
+    }
+
+    function updateChartReadoutAtClientX(clientX) {
+      if (!activeChartState || !resultChartEl) return;
+      const idx = getChartIndexAtClientX(clientX);
+      if (idx < 0) return;
       const p = activeChartState.pts[idx];
       if (!p) return;
 
@@ -728,7 +926,7 @@
       }
 
       const missHere = activeChartState.missArr ? Number(activeChartState.missArr[idx] || 0) : 0;
-      const missText = missHere > 0 ? `｜<span class="text-[#ff6b6b]">失誤${missHere}</span>` : "";
+      const missText = missHere > 0 ? `｜<span class="text-[#ff6b6b]">失誤${missHere}(點紅點看圖)</span>` : "";
 
       if (activeChartState.prevRuns && activeChartState.prevRuns.length > 0) {
         const lastRunVal = Number(activeChartState.prevRuns[activeChartState.prevRuns.length - 1][idx] || 0);
@@ -765,6 +963,7 @@
       return avg.map((sum) => sum / history.length);
     }
 
+    // 分數換算公式：對齊「綠色剩 3 隻（step * 4 - 3）= 74,140 分」
     function calculateOriginalScore(kills) {
       if (kills <= 0) return 0;
       const step = Math.max(1, colorChangeStep);
@@ -779,11 +978,8 @@
       return refKills * Math.pow(targetScore / 74140, 1 / SCORE_CURVE_EXP);
     }
 
-    function getKillsForTargetScore(targetScore) {
-      if (targetScore <= 0) return 0;
-      const step = Math.max(1, colorChangeStep);
-      const refKills = step * 4.0;
-      return refKills * Math.pow(targetScore / 74000, 1 / SCORE_CURVE_EXP);
+    function getTargetCPS() {
+      return getKillsForTargetScore(targetScoreGoal) / TIMED_SECONDS;
     }
 
     function applyModeUI() {
@@ -807,6 +1003,132 @@
       }
       if (demoCpsControl) {
         demoCpsControl.classList.toggle("hidden", !isDemo);
+      }
+    }
+
+    function applyLiveCoachUI() {
+      if (liveCoachToggleBtn) {
+        liveCoachToggleBtn.textContent = liveCoachEnabled ? "開啟" : "關閉";
+        liveCoachToggleBtn.className = liveCoachEnabled
+          ? "px-3 py-1 rounded-lg text-xs font-black border-[2px] border-black bg-[#6ee787] text-black active:scale-95 transition"
+          : "px-3 py-1 rounded-lg text-xs font-black border-[2px] border-black bg-[#1b1815] text-white/70 active:scale-95 transition";
+      }
+      if (liveCoachHudEl) {
+        liveCoachHudEl.classList.toggle("hidden", !(liveCoachEnabled && state === "playing"));
+      }
+    }
+
+    function applyTargetScore(scoreVal) {
+      targetScoreGoal = scoreVal;
+      if (targetScoreSlider) targetScoreSlider.value = String(scoreVal);
+      if (targetScoreLabel) targetScoreLabel.textContent = scoreVal.toLocaleString();
+      if (targetCpsLabel) targetCpsLabel.textContent = getTargetCPS().toFixed(2);
+      try {
+        localStorage.setItem(TARGET_SCORE_KEY, String(scoreVal));
+      } catch {}
+      updateLiveCoach();
+    }
+
+    // 即時配速箭頭（依目標分數換算 CPS）與連點／大轉折預警
+    function updateLiveCoach() {
+      if (!liveCoachHudEl || !livePaceArrowEl || !livePatternWarnEl) return;
+      if (!liveCoachEnabled || state !== "playing") {
+        liveCoachHudEl.classList.add("hidden");
+        return;
+      }
+      liveCoachHudEl.classList.remove("hidden");
+
+      const now = performance.now();
+      const activeElapsed = gameMode === "practice"
+        ? practiceElapsed
+        : Math.max(0, TIMED_SECONDS - timeRemaining);
+      const targetCps = getTargetCPS();
+
+      // 使用最近 1.5 秒視窗計算平滑即時速度
+      const recentHits = hitTimestamps.filter((t) => now - t <= 1500).length;
+      const windowSec = Math.min(1.5, Math.max(0.5, activeElapsed));
+      const smoothCps = recentHits / windowSec;
+
+      let pillBorder = "border-white/25";
+      if (activeElapsed < 0.8) {
+        livePaceArrowEl.textContent = `● 目標 ${targetCps.toFixed(1)}/s`;
+        livePaceArrowEl.className = "text-xl leading-none font-black text-[#fff176] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]";
+        if (livePaceDeltaEl) livePaceDeltaEl.textContent = "";
+      } else {
+        if (smoothCps < targetCps - 0.45) {
+          livePaceArrowEl.textContent = "▲ 加快";
+          livePaceArrowEl.className = "text-2xl leading-none font-black text-[#ff6b6b] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]";
+          pillBorder = "border-[#ff6b6b]/60";
+        } else if (smoothCps > targetCps + 0.75) {
+          livePaceArrowEl.textContent = "▼ 放慢";
+          livePaceArrowEl.className = "text-2xl leading-none font-black text-[#60a5fa] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]";
+          pillBorder = "border-[#60a5fa]/60";
+        } else {
+          livePaceArrowEl.textContent = "● 穩住";
+          livePaceArrowEl.className = "text-2xl leading-none font-black text-[#6ee787] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]";
+          pillBorder = "border-[#6ee787]/60";
+        }
+
+        if (livePaceDeltaEl) {
+          if (gameMode === "practice") {
+            livePaceDeltaEl.textContent = `${smoothCps.toFixed(1)}/${targetCps.toFixed(1)}`;
+          } else {
+            const diffKills = Math.round(score - targetCps * activeElapsed);
+            const sign = diffKills >= 0 ? "+" : "";
+            livePaceDeltaEl.textContent = `${sign}${diffKills}隻`;
+            livePaceDeltaEl.className = diffKills >= 0
+              ? "text-xs font-black text-[#6ee787] tabular-nums drop-shadow"
+              : "text-xs font-black text-[#fca5a5] tabular-nums drop-shadow";
+          }
+        }
+      }
+
+      if (liveCoachPillEl) {
+        liveCoachPillEl.className = `bg-black/45 backdrop-blur-[2px] border ${pillBorder} rounded-2xl px-4 py-1 shadow-lg flex items-center gap-2.5 whitespace-nowrap`;
+      }
+
+      // 前方連點與大轉折預警
+      let warnText = "";
+      let warnCls = "text-xl leading-none font-black text-[#fde047] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] pl-2 border-l border-white/30";
+      if (queue.length >= 2) {
+        const l0 = queue[0].lane;
+        const l1 = queue[1].lane;
+        const l2 = queue.length >= 3 ? queue[2].lane : -1;
+        if (l0 === l1 && l1 === l2) {
+          warnText = "三連點!";
+        } else if (l0 === l1) {
+          warnText = "連點!";
+        } else if (Math.abs(l0 - l1) === 2) {
+          warnText = "大轉折!";
+          warnCls = "text-xl leading-none font-black text-[#f0abfc] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] pl-2 border-l border-white/30";
+        }
+      }
+
+      if (warnText) {
+        livePatternWarnEl.textContent = warnText;
+        livePatternWarnEl.className = warnCls;
+        livePatternWarnEl.classList.remove("hidden");
+      } else {
+        livePatternWarnEl.textContent = "";
+        livePatternWarnEl.classList.add("hidden");
+      }
+
+      // 次一拍提前預告（若當前是相鄰換欄但下一拍要連點或大轉折）
+      if (livePreviewWarnEl) {
+        let previewText = "";
+        if (!warnText && queue.length >= 3) {
+          const l1 = queue[1].lane;
+          const l2 = queue[2].lane;
+          if (l1 === l2) previewText = `下拍準備：連點 (${LANE_LABELS[l1]})`;
+          else if (Math.abs(l1 - l2) === 2) previewText = `下拍準備：大轉折 (${l1 < l2 ? "左→右" : "右→左"})`;
+        }
+        if (previewText) {
+          livePreviewWarnEl.textContent = previewText;
+          livePreviewWarnEl.classList.remove("hidden");
+        } else {
+          livePreviewWarnEl.textContent = "";
+          livePreviewWarnEl.classList.add("hidden");
+        }
       }
     }
 
@@ -841,6 +1163,8 @@
       if (colorStepSlider) colorStepSlider.value = String(step);
       if (colorStepLabel) colorStepLabel.textContent = String(step);
       localStorage.setItem("shoot_zombie_color_step", String(step));
+      if (targetCpsLabel) targetCpsLabel.textContent = getTargetCPS().toFixed(2);
+      updateLiveCoach();
     }
 
     function applyZombieScale(pct) {
@@ -895,8 +1219,9 @@
 
     function updateCPS() {
       const now = performance.now();
-      hitTimestamps = hitTimestamps.filter((t) => now - t <= 1000);
-      const currentCPS = hitTimestamps.length;
+      // 保留 1.5 秒給即時提示平滑計算，但顯示仍以 1 秒視窗計算
+      hitTimestamps = hitTimestamps.filter((t) => now - t <= 1500);
+      const currentCPS = hitTimestamps.filter((t) => now - t <= 1000).length;
       if (currentCPS > sessionMaxCPS) {
         sessionMaxCPS = currentCPS;
       }
@@ -913,6 +1238,7 @@
       if (historyMaxCpsEl) {
         historyMaxCpsEl.textContent = `${historyMaxCPS.toFixed(1)} /s`;
       }
+      updateLiveCoach();
     }
 
     function randomLane() {
@@ -1044,6 +1370,7 @@
     function beginTimedCountdown() {
       clearCountdown();
       state = "countdown";
+      updateLiveCoach();
       let count = 3;
       countdownNumberEl.textContent = String(count);
       countdownOverlay.classList.remove("hidden");
@@ -1058,21 +1385,29 @@
           clearCountdown();
           state = "playing";
           lastTickMs = performance.now();
+          updateLiveCoach();
         }
       }, 1000);
     }
 
     function renderTargetRows() {
       if (!resultTargetsEl) return;
-      const targets = [40000, 65000, 100000];
-      resultTargetsEl.innerHTML = targets
+      const baseTargets = [40000, 65000, 100000];
+      if (!baseTargets.includes(targetScoreGoal)) {
+        baseTargets.push(targetScoreGoal);
+        baseTargets.sort((a, b) => a - b);
+      }
+      resultTargetsEl.innerHTML = baseTargets
         .map((t) => {
           const needKills = Math.ceil(getKillsForTargetScore(t));
           const needCps = (needKills / TIMED_SECONDS).toFixed(2);
+          const isGoal = t === targetScoreGoal;
+          const label = isGoal ? `★ 目標 ${t.toLocaleString()} 分` : `${t.toLocaleString()} 分`;
+          const cls = isGoal ? "text-[#6ee787]" : "text-white/75";
           return `
             <div class="flex items-center justify-between tabular-nums">
-              <span class="text-white/75">${t.toLocaleString()} 分 (${needKills} 隻)</span>
-              <span class="text-[#fff176]">需 ${needCps} CPS</span>
+              <span class="${cls}">${label} (${needKills} 隻)</span>
+              <span class="${isGoal ? "text-[#6ee787]" : "text-[#fff176]"}">需 ${needCps} CPS</span>
             </div>
           `;
         })
@@ -1087,7 +1422,10 @@
       const hoverLayer = document.getElementById("chart-hover-layer");
       if (hoverLayer) hoverLayer.style.display = "none";
       if (resultChartReadoutEl) {
-        resultChartReadoutEl.textContent = "長按或滑動曲線查看每秒確切值";
+        const hasMiss = activeChartState && activeChartState.missArr && activeChartState.missArr.some((m) => Number(m) > 0);
+        resultChartReadoutEl.textContent = hasMiss
+          ? "長按看數值 · 點紅點回顧失誤截圖"
+          : "長按或滑動曲線查看每秒確切值";
       }
     }
 
@@ -1096,6 +1434,16 @@
       resultChartEl.addEventListener("pointerdown", (e) => {
         chartDragging = true;
         resultChartEl.setPointerCapture?.(e.pointerId);
+        // 優先判定是否點中紅點感應區；若無則檢查該秒是否有失誤
+        const dotHit = e.target.closest?.(".miss-dot-hit");
+        if (dotHit) {
+          renderMissSnapshotsForSec(Number(dotHit.dataset.sec));
+        } else {
+          const idx = getChartIndexAtClientX(e.clientX);
+          if (idx >= 0 && activeChartState?.missArr && Number(activeChartState.missArr[idx] || 0) > 0) {
+            renderMissSnapshotsForSec(idx);
+          }
+        }
         updateChartReadoutAtClientX(e.clientX);
       });
       resultChartEl.addEventListener("pointermove", (e) => {
@@ -1109,6 +1457,14 @@
       resultChartEl.addEventListener("pointerup", stopChartDrag);
       resultChartEl.addEventListener("pointercancel", stopChartDrag);
       resultChartEl.addEventListener("pointerleave", stopChartDrag);
+    }
+
+    if (closeMissReviewBtn) {
+      closeMissReviewBtn.addEventListener("click", () => {
+        selectedMissSec = null;
+        selectChartMissRing(-1);
+        if (resultMissReviewEl) resultMissReviewEl.classList.add("hidden");
+      });
     }
 
     function generateCoachFeedback(buckets, missCount, lostKills, avgBuckets = null) {
@@ -1139,6 +1495,15 @@
         `<div>穩定度 <span class="text-[#c77dff]">${stability}%</span>（SD ${stdDev.toFixed(2)}）· <b>${styleLabel}</b></div>`
       ];
 
+      // 目標分數差距拆解
+      const goalKills = Math.ceil(getKillsForTargetScore(targetScoreGoal));
+      const gap = score - goalKills;
+      if (gap >= 0) {
+        lines.push(`<div class="text-[#6ee787]">已達成目標 ${targetScoreGoal.toLocaleString()} 分（超標 +${gap} 隻）！</div>`);
+      } else {
+        lines.push(`<div>距目標 ${targetScoreGoal.toLocaleString()} 分還差 <span class="text-[#fff176]">${Math.abs(gap)} 隻</span>（需 ${getTargetCPS().toFixed(2)} /s）。</div>`);
+      }
+
       // 進步幅度提示（對比近 5 局平均）
       if (Array.isArray(avgBuckets) && avgBuckets.length === buckets.length) {
         const histMean = avgBuckets.reduce((a, b) => a + b, 0) / avgBuckets.length;
@@ -1158,9 +1523,9 @@
       }
 
       if (missCount >= 4) {
-        lines.push(`<div class="text-[#ff6b6b]">按錯 ${missCount} 次，約少打 <b>${lostKills}</b> 隻，先求穩再加速會更賺！</div>`);
+        lines.push(`<div class="text-[#ff6b6b]">按錯 ${missCount} 次，約少打 <b>${lostKills}</b> 隻，點上方紅點可看當下截圖與失誤類型！</div>`);
       } else if (missCount >= 1) {
-        lines.push(`<div>按錯 ${missCount} 次（約少打 ${lostKills} 隻），把這幾次失誤省下來分數就能再跳一階！</div>`);
+        lines.push(`<div>按錯 ${missCount} 次（約少打 ${lostKills} 隻），點上方紅點可檢視失誤截圖回顧。</div>`);
       } else {
         lines.push(`<div class="text-[#6ee787]">零失誤超穩！可以放心把速度再往上推！</div>`);
       }
@@ -1171,6 +1536,7 @@
     function finishTimedGame() {
       stopDemoLoop();
       state = "gameover";
+      updateLiveCoach();
       timeRemaining = 0;
       updateTimerDisplay();
       const est = calculateOriginalScore(score);
@@ -1192,6 +1558,9 @@
       if (resultMissLostEl) {
         resultMissLostEl.textContent = String(lostKills);
       }
+      if (resultMissReviewEl) {
+        resultMissReviewEl.classList.add("hidden");
+      }
 
       // 僅限時模式寫入最近 5 局曲線紀錄，並取得完整歷史曲線用於疊圖對比
       let avgBuckets = null;
@@ -1203,7 +1572,7 @@
           avgBuckets = getAverageCurve(historyRuns);
         }
       }
-      renderCpsChart(cpsBuckets, historyRuns, missBuckets);
+      renderCpsChart(cpsBuckets, historyRuns, missBuckets, missSnapshots);
       renderTargetRows();
       if (resultCoachEl) {
         resultCoachEl.innerHTML = generateCoachFeedback(cpsBuckets, missCount, lostKills, avgBuckets);
@@ -1237,22 +1606,29 @@
       estScore = 0;
       combo = 0;
       lastHitMs = 0;
+      lastHitLane = null;
       hitTimestamps = [];
       cpsBuckets = new Array(TIMED_SECONDS).fill(0);
       missBuckets = new Array(TIMED_SECONDS).fill(0);
       practiceBuckets = [];
       practiceMissBuckets = [];
+      missSnapshots = [];
+      practiceMissSnapshots = [];
+      activeMissSnapshots = [];
+      selectedMissSec = null;
       missLock = false;
       timeRemaining = TIMED_SECONDS;
       practiceElapsed = 0;
       lastTickMs = performance.now();
       pauseOverlay.classList.add("hidden");
       resultOverlay.classList.add("hidden");
+      if (resultMissReviewEl) resultMissReviewEl.classList.add("hidden");
       applyModeUI();
       applyJumpDuration(jumpDurationSec);
       applyColorStep(colorChangeStep);
       applyZombieScale(zombieScalePct);
       applyDemoCPS(demoCPS);
+      applyTargetScore(targetScoreGoal);
       initQueue();
       updateHUD();
       updateTimerDisplay();
@@ -1267,6 +1643,7 @@
           startDemoLoop();
         }
       }
+      applyLiveCoachUI();
     }
 
     function openPracticeStats() {
@@ -1298,12 +1675,16 @@
       if (resultMissLostEl) {
         resultMissLostEl.textContent = String(lostKills);
       }
-      renderCpsChart(buckets, null, missArr);
+      if (resultMissReviewEl) {
+        resultMissReviewEl.classList.add("hidden");
+      }
+      renderCpsChart(buckets, null, missArr, practiceMissSnapshots);
       renderTargetRows();
       if (resultCoachEl) {
+        const missHint = missCount > 0 ? "點上方紅點可回顧當下失誤截圖。" : "零失誤表現很棒！";
         resultCoachEl.innerHTML = `
           <div class="text-[#fff176] mb-1">連續練習數據 (${formatPracticeTime(practiceElapsed)})</div>
-          <div>目前平均 <b>${avgCps.toFixed(2)}</b> CPS，按錯 ${missCount} 次（約少打 ${lostKills} 隻）。</div>
+          <div>目前平均 <b>${avgCps.toFixed(2)}</b> CPS，按錯 ${missCount} 次（約少打 ${lostKills} 隻）。${missHint}</div>
         `;
       }
       restartBtn.textContent = "返回暫停";
@@ -1322,6 +1703,7 @@
         playShootSound();
         score += 1;
         combo += 1;
+        lastHitLane = lane;
         addEstimatedScore();
         if (gameMode === "timed" || gameMode === "demo") {
           const elapsedSec = Math.min(TIMED_SECONDS - 1, Math.max(0, Math.floor(TIMED_SECONDS - timeRemaining)));
@@ -1332,21 +1714,64 @@
         }
         hitTimestamps.push(performance.now());
         updateHUD();
-        updateCPS();
         queue.shift();
         queue.push(createZombieItem());
         renderQueue(true);
+        updateCPS();
       } else {
         playMissSound();
         missCount += 1;
         combo = 0;
         lastHitMs = 0;
+
+        // 診斷當下失誤類型並截取前方 3 隻殭屍快照（僅留當下這局）
+        let type = "跨欄失誤";
+        let desc = "誤按到無關的空欄";
+        if (lastHitLane !== null && lane === lastHitLane) {
+          type = "殘影失誤";
+          desc = "按到上一隻剛打完的欄位（換欄沒跟上）";
+        } else if (queue.length >= 2 && lane === queue[1].lane) {
+          type = "搶拍失誤";
+          desc = "眼睛看太快，提早按到下一隻的位置";
+        }
+        if (lastHitLane !== null && Math.abs(targetLane - lastHitLane) === 2) {
+          desc += " · 大轉折未到位";
+        } else if (queue.length >= 2 && queue[0].lane === queue[1].lane && type === "跨欄失誤") {
+          desc += " · 連點節奏被打亂";
+        }
+
+        const upcomingSnap = queue.slice(0, 3).map((z) => ({
+          lane: z.lane,
+          palette: { ...z.palette }
+        }));
+
         if (gameMode === "timed" || gameMode === "demo") {
-          const elapsedSec = Math.min(TIMED_SECONDS - 1, Math.max(0, Math.floor(TIMED_SECONDS - timeRemaining)));
+          const elapsedVal = Math.max(0, TIMED_SECONDS - timeRemaining);
+          const elapsedSec = Math.min(TIMED_SECONDS - 1, Math.max(0, Math.floor(elapsedVal)));
           missBuckets[elapsedSec] += 1;
+          missSnapshots.push({
+            secIdx: elapsedSec,
+            timeSec: elapsedVal,
+            pressed: lane,
+            target: targetLane,
+            prevLane: lastHitLane,
+            upcoming: upcomingSnap,
+            type,
+            desc
+          });
         } else {
           const pSec = Math.max(0, Math.floor(practiceElapsed));
           practiceMissBuckets[pSec] = (practiceMissBuckets[pSec] || 0) + 1;
+          practiceMissSnapshots.push({
+            secIdx: pSec,
+            timeSec: practiceElapsed,
+            pressed: lane,
+            target: targetLane,
+            prevLane: lastHitLane,
+            upcoming: upcomingSnap,
+            type,
+            desc
+          });
         }
 
         const frontZombie = zombieLayerEl.querySelector('[data-row="0"]');
@@ -1423,6 +1848,7 @@
           historyMaxCpsEl.textContent = `${historyMaxCPS.toFixed(1)} /s`;
         }
         pauseOverlay.classList.remove("hidden");
+        updateLiveCoach();
       } else if (state === "paused") {
         state = "playing";
         viewingPracticeStats = false;
@@ -1432,6 +1858,7 @@
         if (gameMode === "demo") {
           startDemoLoop();
         }
+        updateLiveCoach();
       }
     }
 
@@ -1474,6 +1901,7 @@
         viewingPracticeStats = false;
         restartBtn.textContent = "再玩一次";
         resultOverlay.classList.add("hidden");
+        if (resultMissReviewEl) resultMissReviewEl.classList.add("hidden");
         pauseOverlay.classList.remove("hidden");
       } else {
         startGame();
@@ -1519,6 +1947,23 @@
     if (zombieScaleSlider) {
       zombieScaleSlider.addEventListener("input", (e) => {
         applyZombieScale(Number(e.target.value));
+      });
+    }
+
+    if (liveCoachToggleBtn) {
+      liveCoachToggleBtn.addEventListener("click", () => {
+        liveCoachEnabled = !liveCoachEnabled;
+        try {
+          localStorage.setItem(LIVE_COACH_KEY, liveCoachEnabled ? "1" : "0");
+        } catch {}
+        applyLiveCoachUI();
+        updateLiveCoach();
+      });
+    }
+
+    if (targetScoreSlider) {
+      targetScoreSlider.addEventListener("input", (e) => {
+        applyTargetScore(Number(e.target.value));
       });
     }
 
