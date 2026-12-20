@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Shoot Zombie 無限版</title>
+  <title>Zombie Trainer</title>
   <link rel="apple-touch-icon" href="icon.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="Shoot Zombie" />
+  <meta name="apple-mobile-web-app-title" content="Zombie Trainer" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     * {
@@ -387,6 +387,21 @@
             class="w-full accent-[#e865ff] cursor-pointer"
           />
         </div>
+        <!-- 殭屍大小設定 -->
+        <div class="w-full flex flex-col gap-1.5 text-center">
+          <label for="zombie-scale-slider" class="text-sm font-bold text-[#fff176]">
+            殭屍大小：<span id="zombie-scale-label">85</span>%
+          </label>
+          <input
+            id="zombie-scale-slider"
+            type="range"
+            min="60"
+            max="130"
+            step="5"
+            value="85"
+            class="w-full accent-[#e865ff] cursor-pointer"
+          />
+        </div>
         <div class="w-full flex gap-2 justify-center">
           <button id="pause-restart-btn" class="px-5 py-3 rounded-xl bg-[#4c1d95] text-white font-black text-base border-[3px] border-black shadow active:scale-95 transition">重玩</button>
           <button id="pause-stats-btn" class="hidden px-4 py-3 rounded-xl bg-[#1b1815] text-[#fff176] font-black text-sm border-[3px] border-black shadow active:scale-95 transition">數據</button>
@@ -527,6 +542,7 @@
     let viewingPracticeStats = false;
     let jumpDurationSec = Number(localStorage.getItem("shoot_zombie_jump_sec") || "0.8");
     let colorChangeStep = Number(localStorage.getItem("shoot_zombie_color_step") || "50");
+    let zombieScalePct = Number(localStorage.getItem("shoot_zombie_scale_pct") || "85");
     let demoCPS = Number(localStorage.getItem("shoot_zombie_demo_cps") || "5");
     let demoTimerId = null;
     let demoNextShotMs = 0;
@@ -584,6 +600,8 @@
     const jumpLabel = document.getElementById("jump-duration-label");
     const colorStepSlider = document.getElementById("color-step-slider");
     const colorStepLabel = document.getElementById("color-step-label");
+    const zombieScaleSlider = document.getElementById("zombie-scale-slider");
+    const zombieScaleLabel = document.getElementById("zombie-scale-label");
     const shootBtns = document.querySelectorAll(".shoot-btn");
     const laneHitZones = document.querySelectorAll(".lane-hit-zone");
 
@@ -818,6 +836,14 @@
       localStorage.setItem("shoot_zombie_color_step", String(step));
     }
 
+    function applyZombieScale(pct) {
+      zombieScalePct = pct;
+      if (zombieScaleSlider) zombieScaleSlider.value = String(pct);
+      if (zombieScaleLabel) zombieScaleLabel.textContent = String(pct);
+      localStorage.setItem("shoot_zombie_scale_pct", String(pct));
+      renderQueue(false);
+    }
+
     function applyDemoCPS(cps) {
       demoCPS = cps;
       if (demoCpsSlider) demoCpsSlider.value = String(cps);
@@ -913,7 +939,8 @@
       const h = playfieldEl.clientHeight || 500;
       const maxByWidth = w / 2.0;
       const maxByHeight = h / 2.8;
-      return Math.max(122, Math.min(192, Math.min(maxByWidth, maxByHeight)));
+      const base = Math.max(122, Math.min(192, Math.min(maxByWidth, maxByHeight)));
+      return Math.round(base * (zombieScalePct / 100));
     }
 
     function renderQueue(animate = true) {
@@ -1218,6 +1245,7 @@
       applyModeUI();
       applyJumpDuration(jumpDurationSec);
       applyColorStep(colorChangeStep);
+      applyZombieScale(zombieScalePct);
       applyDemoCPS(demoCPS);
       initQueue();
       updateHUD();
@@ -1479,6 +1507,12 @@
     if (colorStepSlider) {
       colorStepSlider.addEventListener("input", (e) => {
         applyColorStep(Number(e.target.value));
+      });
+    }
+
+    if (zombieScaleSlider) {
+      zombieScaleSlider.addEventListener("input", (e) => {
+        applyZombieScale(Number(e.target.value));
       });
     }
 
