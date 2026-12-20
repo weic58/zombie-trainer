@@ -7,6 +7,7 @@
   <link rel="apple-touch-icon" href="icon.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Zombie Trainer" />
+  <meta name="robots" content="noindex, nofollow" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     * {
@@ -14,6 +15,12 @@
       -webkit-tap-highlight-color: transparent;
       user-select: none;
       -webkit-user-select: none;
+    }
+
+    /* 允許輸入框正常聚焦與選取文字（避免 iOS 無法打字） */
+    input, textarea {
+      user-select: text;
+      -webkit-user-select: text;
     }
 
     html, body {
@@ -50,7 +57,7 @@
       animation: zombieJump var(--jump-duration, 0.8s) cubic-bezier(0.28, 0.84, 0.42, 1) !important;
     }
 
-    /* 畫面輕微震動 */
+    /* 畫面或錯誤卡片輕微震動 */
     @keyframes screenShake {
       0%, 100% { transform: translateX(0); }
       25% { transform: translateX(-4px); }
@@ -86,7 +93,7 @@
       padding: 0;
       cursor: pointer;
       touch-action: manipulation;
-      transition: transform 0.05s ease;
+      transition: transform 0.06s ease-out;
     }
     .shoot-btn.is-pressed {
       transform: scale(0.92);
@@ -182,14 +189,14 @@
 
     <!-- 殭屍隊列遊戲區（彈性高度，確保底部殭屍完整顯示不切到） -->
     <div id="playfield" class="relative w-full flex-1 min-h-0 z-10 overflow-visible" style="padding-bottom: 18px;">
-      <!-- 頂端正中央半透明放大即時提示（預設隱藏，可在暫停設定開啟） -->
-      <div id="live-coach-hud" class="hidden absolute top-1 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex flex-col items-center gap-0.5 max-w-[94%]">
+      <!-- 頂端半透明放大即時提示（預設隱藏，在設定開啟後顯示） -->
+      <div id="live-coach-hud" class="hidden absolute top-1 left-1/2 -translate-x-1/2 z-40 pointer-events-none flex flex-col items-center gap-1">
         <div id="live-coach-pill" class="bg-black/45 backdrop-blur-[2px] border border-white/25 rounded-2xl px-4 py-1 shadow-lg flex items-center gap-2.5 whitespace-nowrap">
-          <span id="live-pace-arrow" class="text-2xl leading-none font-black text-[#fff176] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">● 準備</span>
-          <span id="live-pace-delta" class="text-xs font-black text-white/85 tabular-nums drop-shadow"></span>
+          <span id="live-pace-arrow" class="text-2xl leading-none font-black text-[#6ee787] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">● 穩住</span>
+          <span id="live-pace-delta" class="text-xs font-black text-white/90 tabular-nums drop-shadow"></span>
           <span id="live-pattern-warn" class="hidden text-xl leading-none font-black text-[#fde047] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] pl-2 border-l border-white/30"></span>
         </div>
-        <div id="live-preview-warn" class="hidden bg-black/35 backdrop-blur-[1px] rounded-full px-2.5 py-0.5 text-[11px] font-black text-white/90 tracking-wide whitespace-nowrap drop-shadow"></div>
+        <div id="live-preview-warn" class="hidden text-xs font-black text-[#fff176] bg-black/45 backdrop-blur-[2px] border border-white/20 rounded-xl px-2.5 py-0.5 shadow whitespace-nowrap"></div>
       </div>
 
       <!-- 動態殭屍容器 -->
@@ -293,8 +300,8 @@
     </div>
 
     <!-- 限時模式結算覆蓋層 -->
-    <div id="result-overlay" class="hidden absolute inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto">
-      <div class="bg-[#231d0c] border-[4px] border-[#8b5a2b] rounded-2xl px-5 py-4 flex flex-col items-center gap-2.5 shadow-2xl w-full max-w-[348px] max-h-[92dvh] overflow-y-auto">
+    <div id="result-overlay" class="hidden absolute inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-start sm:items-center justify-center p-4 overflow-y-auto">
+      <div class="my-auto bg-[#231d0c] border-[4px] border-[#8b5a2b] rounded-2xl px-5 py-4 flex flex-col items-center gap-2.5 shadow-2xl w-full max-w-[340px]">
         <div class="text-xl font-black text-[#fff176] tracking-widest">TIME UP</div>
         <div class="flex items-baseline gap-3">
           <div class="text-5xl font-black text-white tabular-nums" id="result-score">0</div>
@@ -328,13 +335,13 @@
           <div id="result-chart-readout" class="mt-1 text-[10px] font-bold text-white/65 text-center tabular-nums">長按或滑動曲線查看每秒確切值</div>
         </div>
 
-        <!-- 點擊紅點後展開的當下失誤局面截圖回顧（預設隱藏，只顯示本局） -->
-        <div id="result-miss-review" class="hidden w-full bg-[#1b1815]/95 border border-[#ff6b6b]/70 rounded-xl p-2.5 flex flex-col gap-2">
-          <div class="flex items-center justify-between">
-            <div id="result-miss-review-title" class="text-[11px] font-black text-[#ff6b6b]">當下失誤截圖回顧</div>
-            <button id="close-miss-review-btn" type="button" class="px-2 py-0.5 rounded bg-[#2d1c1c] border border-[#ff6b6b]/40 text-[10px] font-bold text-white/80 active:scale-95 transition">收起</button>
+        <!-- 點擊紅點後展開的當下失誤截圖回顧 -->
+        <div id="result-miss-review" class="hidden w-full bg-[#1b1815]/95 border border-[#ff6b6b]/60 rounded-xl p-2.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <span id="result-miss-review-title" class="text-[11px] font-black text-[#ff6b6b]">失誤截圖回顧</span>
+            <button id="close-miss-review-btn" type="button" class="px-2 py-0.5 rounded-lg bg-[#2e2502] border border-[#8b5a2b]/70 text-[10px] font-black text-white/80 active:scale-95 transition">收起</button>
           </div>
-          <div id="result-miss-list" class="flex flex-col gap-2 max-h-44 overflow-y-auto pr-0.5"></div>
+          <div id="result-miss-list" class="flex flex-col gap-2"></div>
         </div>
 
         <!-- 目標分數所需 CPS -->
@@ -348,8 +355,8 @@
     </div>
 
     <!-- 暫停與設定覆蓋層 -->
-    <div id="pause-overlay" class="hidden absolute inset-0 z-40 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="bg-[#231d0c] border-[4px] border-[#8b5a2b] rounded-2xl px-6 py-5 flex flex-col items-center gap-3 shadow-2xl w-full max-w-[310px] max-h-[90dvh] overflow-y-auto">
+    <div id="pause-overlay" class="hidden absolute inset-0 z-40 bg-black/65 backdrop-blur-sm flex items-start sm:items-center justify-center p-5 overflow-y-auto">
+      <div class="my-auto bg-[#231d0c] border-[4px] border-[#8b5a2b] rounded-2xl px-6 py-5 flex flex-col items-center gap-3 shadow-2xl w-full max-w-[310px]">
         <div class="text-2xl font-black text-white tracking-widest">PAUSED</div>
         <!-- 歷史最高 CPS -->
         <div class="w-full bg-[#1b1815]/90 border border-[#8b5a2b]/70 rounded-xl px-3 py-1.5 flex items-center justify-between text-xs font-bold gap-2">
@@ -379,6 +386,27 @@
             value="5"
             class="w-full accent-[#c77dff] cursor-pointer"
           />
+        </div>
+        <!-- 即時教練提示開關與目標分數設定 -->
+        <div class="w-full bg-[#1b1815]/90 border border-[#8b5a2b]/70 rounded-xl px-3 py-2 flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-[#fff176]">頂端即時提示</span>
+            <button id="live-coach-toggle-btn" type="button" class="px-3 py-1 rounded-lg text-xs font-black border-[2px] border-black bg-[#1b1815] text-white/70 active:scale-95 transition">關閉</button>
+          </div>
+          <div class="flex flex-col gap-1 text-center">
+            <label for="target-score-slider" class="text-[11px] font-bold text-white/85 tabular-nums">
+              目標分數：<span id="target-score-label" class="text-[#6ee787]">74,140</span>（需 <span id="target-cps-label" class="text-[#fff176]">6.57</span> /s）
+            </label>
+            <input
+              id="target-score-slider"
+              type="range"
+              min="30000"
+              max="120000"
+              step="10"
+              value="74140"
+              class="w-full accent-[#6ee787] cursor-pointer"
+            />
+          </div>
         </div>
         <!-- 跳動時間設定 -->
         <div class="w-full flex flex-col gap-1 text-center">
@@ -425,31 +453,56 @@
             class="w-full accent-[#e865ff] cursor-pointer"
           />
         </div>
-        <!-- 即時提示開關 -->
-        <div class="w-full bg-[#1b1815]/90 border border-[#8b5a2b]/70 rounded-xl px-3 py-1.5 flex items-center justify-between text-xs font-bold">
-          <span class="text-[#fff176]">即時提示（配速 / 轉折）</span>
-          <button id="live-coach-toggle-btn" type="button" class="px-3 py-1 rounded-lg text-xs font-black border-[2px] border-black bg-[#1b1815] text-white/70 active:scale-95 transition">關閉</button>
-        </div>
-        <!-- 目標分數設定 -->
-        <div class="w-full flex flex-col gap-1 text-center">
-          <label for="target-score-slider" class="text-xs font-bold text-[#fff176]">
-            目標分數：<span id="target-score-label">74,140</span> (<span id="target-cps-label">6.57</span> /s)
-          </label>
-          <input
-            id="target-score-slider"
-            type="range"
-            min="30000"
-            max="120000"
-            step="1000"
-            value="74140"
-            class="w-full accent-[#6ee787] cursor-pointer"
-          />
-        </div>
         <div class="w-full flex gap-2 justify-center pt-1">
           <button id="pause-restart-btn" class="px-5 py-3 rounded-xl bg-[#4c1d95] text-white font-black text-base border-[3px] border-black shadow active:scale-95 transition">重玩</button>
           <button id="pause-stats-btn" class="hidden px-4 py-3 rounded-xl bg-[#1b1815] text-[#fff176] font-black text-sm border-[3px] border-black shadow active:scale-95 transition">數據</button>
           <button id="resume-btn" class="px-8 py-3 rounded-xl bg-[#e865ff] text-black font-black text-lg border-[3px] border-black shadow active:scale-95 transition">繼續</button>
         </div>
+      </div>
+    </div>
+
+    <!-- 首次進入邀請碼鎖定覆蓋層（預設顯示避免閃現遊戲畫面） -->
+    <div id="invite-overlay" class="absolute inset-0 z-50 bg-[#14120a] flex items-center justify-center p-5 overflow-y-auto">
+      <div id="invite-card" class="bg-[#231d0c] border-[4px] border-[#8b5a2b] rounded-2xl px-6 py-6 flex flex-col items-center gap-3.5 shadow-2xl w-full max-w-[310px] text-center">
+        <!-- 鎖頭圖示 -->
+        <div class="w-14 h-14 rounded-2xl bg-[#2e1065] border-[3px] border-[#c77dff]/70 flex items-center justify-center shadow-lg">
+          <svg class="w-8 h-8 text-[#fff176]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="11" width="16" height="10" rx="2.5" fill="rgba(255,241,118,0.18)"/>
+            <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+            <circle cx="12" cy="16" r="1.4" fill="currentColor" stroke="none"/>
+          </svg>
+        </div>
+
+        <div>
+          <div class="text-xl font-black text-[#fff176] tracking-widest">PRIVATE ACCESS</div>
+          <div class="text-xs font-bold text-white/75 mt-1 leading-relaxed">
+            本頁僅供私人測試練習使用<br/>首次進入請輸入邀請碼解鎖
+          </div>
+        </div>
+
+        <form id="invite-form" class="w-full flex flex-col gap-2.5" autocomplete="off">
+          <div class="relative w-full">
+            <input
+              id="invite-input"
+              type="password"
+              inputmode="numeric"
+              spellcheck="false"
+              placeholder="請輸入邀請碼"
+              class="w-full bg-[#1b1815] border-[2px] border-[#8b5a2b] focus:border-[#e865ff] focus:outline-none rounded-xl px-14 py-3 text-base font-black text-white placeholder:text-white/35 tracking-wider text-center"
+            />
+            <button
+              id="invite-toggle-btn"
+              type="button"
+              class="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 rounded-lg bg-[#2e2502] border border-[#8b5a2b]/70 text-[10px] font-black text-white/80 active:scale-95 transition"
+            >顯示</button>
+          </div>
+          <div id="invite-error" class="hidden text-xs font-black text-[#ff6b6b]">邀請碼錯誤，請重新確認</div>
+          <button
+            id="invite-submit-btn"
+            type="submit"
+            class="w-full py-3 rounded-xl bg-[#e865ff] text-black font-black text-base border-[3px] border-black shadow active:scale-95 transition"
+          >解鎖進入</button>
+        </form>
       </div>
     </div>
   </div>
@@ -560,7 +613,31 @@
       osc.stop(now + 0.16);
     }
 
-    // ---------- localStorage 安全讀取 ----------
+    // ---------- localStorage 安全讀寫 ----------
+    function safeGetStorage(key) {
+      try {
+        return localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    }
+
+    function safeSetStorage(key, value) {
+      try {
+        localStorage.setItem(key, String(value));
+      } catch {
+        // 忽略瀏覽器停用或容量限制錯誤
+      }
+    }
+
+    function safeRemoveStorage(key) {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        // 忽略移除錯誤
+      }
+    }
+
     function readSafeNum(key, fallback, minVal, maxVal) {
       try {
         const raw = localStorage.getItem(key);
@@ -583,13 +660,16 @@
     const CURVE_HISTORY_KEY = "shoot_zombie_curve_history";
     const LIVE_COACH_KEY = "shoot_zombie_live_coach";
     const TARGET_SCORE_KEY = "shoot_zombie_target_score";
+    const INVITE_UNLOCK_KEY = "shoot_zombie_invite_code";
+    // 允許進入的邀請碼清單（移除舊碼可讓已解鎖裝置需重新輸入）
+    const INVITE_CODES = ["8000"];
     const MAX_CURVE_HISTORY = 5;
     const TIMED_SECONDS = 30;
     const SCORE_CURVE_EXP = 3.2;
 
-    let state = "playing"; // countdown | playing | paused | gameover
-    let gameMode = localStorage.getItem(MODE_KEY) || "timed";
-    if (!["timed", "practice", "demo"].includes(gameMode)) gameMode = "timed";
+    const savedMode = safeGetStorage(MODE_KEY);
+    let gameMode = (savedMode === "timed" || savedMode === "practice" || savedMode === "demo") ? savedMode : "timed";
+    let state = "locked"; // locked | countdown | playing | paused | gameover
     let score = 0;
     let bestScore = readSafeNum(BEST_KEY, 0, 0, 999999);
     let sessionMaxCPS = 0;
@@ -608,7 +688,7 @@
     let colorChangeStep = readSafeNum("shoot_zombie_color_step", 50, 10, 100);
     let zombieScalePct = readSafeNum("shoot_zombie_scale_pct", 85, 60, 130);
     let demoCPS = readSafeNum("shoot_zombie_demo_cps", 5, 1, 15);
-    let liveCoachEnabled = localStorage.getItem(LIVE_COACH_KEY) === "1";
+    let liveCoachEnabled = safeGetStorage(LIVE_COACH_KEY) === "1";
     let targetScoreGoal = readSafeNum(TARGET_SCORE_KEY, 74140, 30000, 120000);
     let demoTimerId = null;
     let demoNextShotMs = 0;
@@ -688,10 +768,16 @@
     const targetCpsLabel = document.getElementById("target-cps-label");
     const shootBtns = document.querySelectorAll(".shoot-btn");
     const laneHitZones = document.querySelectorAll(".lane-hit-zone");
+    const inviteOverlay = document.getElementById("invite-overlay");
+    const inviteCardEl = document.getElementById("invite-card");
+    const inviteForm = document.getElementById("invite-form");
+    const inviteInput = document.getElementById("invite-input");
+    const inviteToggleBtn = document.getElementById("invite-toggle-btn");
+    const inviteErrorEl = document.getElementById("invite-error");
 
     function loadCurveHistory() {
       try {
-        const raw = localStorage.getItem(CURVE_HISTORY_KEY);
+        const raw = safeGetStorage(CURVE_HISTORY_KEY);
         const parsed = raw ? JSON.parse(raw) : [];
         return Array.isArray(parsed) ? parsed : [];
       } catch {
@@ -945,11 +1031,7 @@
       while (history.length > MAX_CURVE_HISTORY) {
         history.shift();
       }
-      try {
-        localStorage.setItem(CURVE_HISTORY_KEY, JSON.stringify(history));
-      } catch {
-        // 忽略容量限制錯誤
-      }
+      safeSetStorage(CURVE_HISTORY_KEY, JSON.stringify(history));
     }
 
     function getAverageCurve(history) {
@@ -1023,9 +1105,7 @@
       if (targetScoreSlider) targetScoreSlider.value = String(scoreVal);
       if (targetScoreLabel) targetScoreLabel.textContent = scoreVal.toLocaleString();
       if (targetCpsLabel) targetCpsLabel.textContent = getTargetCPS().toFixed(2);
-      try {
-        localStorage.setItem(TARGET_SCORE_KEY, String(scoreVal));
-      } catch {}
+      safeSetStorage(TARGET_SCORE_KEY, scoreVal);
       updateLiveCoach();
     }
 
@@ -1140,7 +1220,7 @@
     }
 
     function updateTimerDisplay() {
-      if (!timerEl) return;
+      if (!timerEl || !scoreEl) return;
       if (gameMode === "timed" || gameMode === "demo") {
         scoreEl.textContent = String(Math.ceil(Math.max(0, timeRemaining)));
         timerEl.textContent = String(score);
@@ -1155,14 +1235,14 @@
       shellEl.style.setProperty("--jump-duration", `${sec}s`);
       if (jumpSlider) jumpSlider.value = String(sec);
       if (jumpLabel) jumpLabel.textContent = sec.toFixed(2);
-      localStorage.setItem("shoot_zombie_jump_sec", String(sec));
+      safeSetStorage("shoot_zombie_jump_sec", sec);
     }
 
     function applyColorStep(step) {
       colorChangeStep = step;
       if (colorStepSlider) colorStepSlider.value = String(step);
       if (colorStepLabel) colorStepLabel.textContent = String(step);
-      localStorage.setItem("shoot_zombie_color_step", String(step));
+      safeSetStorage("shoot_zombie_color_step", step);
       if (targetCpsLabel) targetCpsLabel.textContent = getTargetCPS().toFixed(2);
       updateLiveCoach();
     }
@@ -1171,7 +1251,7 @@
       zombieScalePct = pct;
       if (zombieScaleSlider) zombieScaleSlider.value = String(pct);
       if (zombieScaleLabel) zombieScaleLabel.textContent = String(pct);
-      localStorage.setItem("shoot_zombie_scale_pct", String(pct));
+      safeSetStorage("shoot_zombie_scale_pct", pct);
       renderQueue(false);
     }
 
@@ -1179,7 +1259,7 @@
       demoCPS = cps;
       if (demoCpsSlider) demoCpsSlider.value = String(cps);
       if (demoCpsLabel) demoCpsLabel.textContent = String(cps);
-      localStorage.setItem("shoot_zombie_demo_cps", String(cps));
+      safeSetStorage("shoot_zombie_demo_cps", cps);
       if (gameMode === "demo" && state === "playing") {
         startDemoLoop();
       }
@@ -1227,7 +1307,7 @@
       }
       if (currentCPS > historyMaxCPS) {
         historyMaxCPS = currentCPS;
-        localStorage.setItem(MAX_CPS_KEY, String(historyMaxCPS));
+        safeSetStorage(MAX_CPS_KEY, historyMaxCPS);
       }
       if (cpsEl) {
         cpsEl.textContent = `${currentCPS.toFixed(1)} /s`;
@@ -1345,8 +1425,8 @@
       timerEl.textContent = String(score);
       if (score > bestScore) {
         bestScore = score;
-        bestEl.textContent = bestScore;
-        localStorage.setItem(BEST_KEY, String(bestScore));
+        if (bestEl) bestEl.textContent = String(bestScore);
+        safeSetStorage(BEST_KEY, bestScore);
       }
     }
 
@@ -1820,6 +1900,7 @@
     };
 
     window.addEventListener("keydown", (e) => {
+      if (state === "locked") return;
       if (e.key === "Escape" || e.key === "p" || e.key === "P") {
         togglePause();
         return;
@@ -1881,8 +1962,8 @@
         }
         clearArmed = false;
         if (clearConfirmTimer) clearTimeout(clearConfirmTimer);
-        localStorage.removeItem(CURVE_HISTORY_KEY);
-        localStorage.removeItem(MAX_CPS_KEY);
+        safeRemoveStorage(CURVE_HISTORY_KEY);
+        safeRemoveStorage(MAX_CPS_KEY);
         historyMaxCPS = 0;
         if (historyMaxCpsEl) {
           historyMaxCpsEl.textContent = "0.0 /s";
@@ -1910,19 +1991,19 @@
 
     modeTimedBtn.addEventListener("click", () => {
       gameMode = "timed";
-      localStorage.setItem(MODE_KEY, gameMode);
+      safeSetStorage(MODE_KEY, gameMode);
       startGame();
     });
 
     modePracticeBtn.addEventListener("click", () => {
       gameMode = "practice";
-      localStorage.setItem(MODE_KEY, gameMode);
+      safeSetStorage(MODE_KEY, gameMode);
       startGame();
     });
 
     modeDemoBtn.addEventListener("click", () => {
       gameMode = "demo";
-      localStorage.setItem(MODE_KEY, gameMode);
+      safeSetStorage(MODE_KEY, gameMode);
       startGame();
     });
 
@@ -1953,9 +2034,7 @@
     if (liveCoachToggleBtn) {
       liveCoachToggleBtn.addEventListener("click", () => {
         liveCoachEnabled = !liveCoachEnabled;
-        try {
-          localStorage.setItem(LIVE_COACH_KEY, liveCoachEnabled ? "1" : "0");
-        } catch {}
+        safeSetStorage(LIVE_COACH_KEY, liveCoachEnabled ? "1" : "0");
         applyLiveCoachUI();
         updateLiveCoach();
       });
@@ -1964,6 +2043,80 @@
     if (targetScoreSlider) {
       targetScoreSlider.addEventListener("input", (e) => {
         applyTargetScore(Number(e.target.value));
+      });
+    }
+
+    // ---------- 邀請碼鎖定與驗證邏輯 ----------
+    function normalizeInviteCode(raw) {
+      return String(raw || "").trim().toUpperCase();
+    }
+
+    function getAllowedInviteCodes() {
+      return INVITE_CODES.map((c) => normalizeInviteCode(c)).filter(Boolean);
+    }
+
+    function isInviteUnlocked() {
+      const saved = normalizeInviteCode(safeGetStorage(INVITE_UNLOCK_KEY));
+      return saved !== "" && getAllowedInviteCodes().includes(saved);
+    }
+
+    function showInviteError(msg) {
+      if (inviteErrorEl) {
+        inviteErrorEl.textContent = msg;
+        inviteErrorEl.classList.remove("hidden");
+      }
+      if (inviteCardEl) {
+        inviteCardEl.classList.remove("shake");
+        void inviteCardEl.offsetWidth;
+        inviteCardEl.classList.add("shake");
+      }
+    }
+
+    function initApp() {
+      if (isInviteUnlocked()) {
+        if (inviteOverlay) inviteOverlay.classList.add("hidden");
+        startGame();
+      } else {
+        state = "locked";
+        if (inviteOverlay) inviteOverlay.classList.remove("hidden");
+        updateLiveCoach();
+      }
+    }
+
+    if (inviteToggleBtn && inviteInput) {
+      inviteToggleBtn.addEventListener("click", () => {
+        const isPwd = inviteInput.type === "password";
+        inviteInput.type = isPwd ? "text" : "password";
+        inviteToggleBtn.textContent = isPwd ? "隱藏" : "顯示";
+        inviteInput.focus();
+      });
+    }
+
+    if (inviteInput) {
+      inviteInput.addEventListener("input", () => {
+        if (inviteErrorEl) inviteErrorEl.classList.add("hidden");
+      });
+    }
+
+    if (inviteForm && inviteInput) {
+      inviteForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const entered = normalizeInviteCode(inviteInput.value);
+        if (!entered) {
+          showInviteError("請先輸入邀請碼");
+          return;
+        }
+        if (!getAllowedInviteCodes().includes(entered)) {
+          showInviteError("邀請碼錯誤，請重新確認");
+          inviteInput.select();
+          return;
+        }
+        safeSetStorage(INVITE_UNLOCK_KEY, entered);
+        if (inviteErrorEl) inviteErrorEl.classList.add("hidden");
+        inviteInput.value = "";
+        inviteInput.blur();
+        if (inviteOverlay) inviteOverlay.classList.add("hidden");
+        startGame();
       });
     }
 
@@ -1983,18 +2136,22 @@
         }
         updateTimerDisplay();
       }
-      updateCPS();
+      if (state !== "locked") {
+        updateCPS();
+      }
     }, 100);
 
     window.addEventListener("resize", () => {
-      renderQueue(false);
+      if (state !== "locked") {
+        renderQueue(false);
+      }
     });
 
     if (document.readyState === "complete" || document.readyState === "interactive") {
-      startGame();
+      initApp();
     } else {
       window.addEventListener("load", () => {
-        startGame();
+        initApp();
       });
     }
   </script>
