@@ -94,7 +94,7 @@
       text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
     }
 
-    /* 回收池中的殭屍貼圖節點（零重排、零 SVG 濾鏡） */
+    /* 獨立 GPU 圖層殭屍節點（比照原版 0.08s ease-out 滑動，零圖片解碼抖動） */
     .zombie-node {
       position: absolute;
       bottom: 0;
@@ -104,9 +104,14 @@
       pointer-events: none;
       user-select: none;
       -webkit-user-select: none;
-      -webkit-user-drag: none;
+      will-change: transform;
+      transition: transform 0.08s ease-out;
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
+    }
+
+    .zombie-no-anim .zombie-node {
+      transition: none !important;
     }
 
     /* 沒打到時的殭屍上下跳動動畫（時間與幅度由 CSS 變數控制，大頭會跳更高更久） */
@@ -262,10 +267,8 @@
         <div id="live-preview-warn" class="hidden px-3 py-0.5 rounded-xl bg-black/60 border border-white/20 text-xs font-black text-[#fde047] coach-text-shadow-sm"></div>
       </div>
 
-      <!-- 動態殭屍容器：單一 GPU 合成軌道 + 回收物件池（零每幀 Canvas 重繪、滿幀滑動） -->
-      <div id="zombie-layer" class="absolute inset-0 pointer-events-none">
-        <div id="zombie-track" class="absolute inset-0 pointer-events-none" style="transform:translate3d(0,0,0); transition:transform 0.08s ease-out; will-change:transform; backface-visibility:hidden; -webkit-backface-visibility:hidden;"></div>
-      </div>
+      <!-- 動態殭屍容器：每隻獨立 GPU 圖層 + 快取 SVG 複製（比照原版超流暢滑動架構） -->
+      <div id="zombie-layer" class="absolute inset-0 pointer-events-none"></div>
       <!-- 特效容器 -->
       <div id="fx-layer" class="absolute inset-0 pointer-events-none"></div>
       <!-- 直行觸控區域（由 JS 依模式切換 3 行或 4 行） -->
@@ -303,33 +306,33 @@
         <defs>
           <!-- 南瓜樣式 A：亮橘黑臉 Jack -->
           <g id="deco-pumpkin-a">
-            <ellipse cx="-11" cy="1" rx="11" ry="12" fill="#c2410c" stroke="#0a0a0a" stroke-width="2.1"/>
-            <ellipse cx="11" cy="1" rx="11" ry="12" fill="#c2410c" stroke="#0a0a0a" stroke-width="2.1"/>
-            <ellipse cx="-5.5" cy="0" rx="9" ry="13" fill="#ea580c" stroke="#0a0a0a" stroke-width="1.9"/>
-            <ellipse cx="5.5" cy="0" rx="9" ry="13" fill="#ea580c" stroke="#0a0a0a" stroke-width="1.9"/>
-            <ellipse cx="0" cy="0" rx="7" ry="13.5" fill="#f97316" stroke="#0a0a0a" stroke-width="1.9"/>
+            <ellipse cx="-11" cy="1" rx="11" ry="12" fill="#c2410c" stroke="#0a0a0a" stroke-width="1.3"/>
+            <ellipse cx="11" cy="1" rx="11" ry="12" fill="#c2410c" stroke="#0a0a0a" stroke-width="1.3"/>
+            <ellipse cx="-5.5" cy="0" rx="9" ry="13" fill="#ea580c" stroke="#0a0a0a" stroke-width="1.2"/>
+            <ellipse cx="5.5" cy="0" rx="9" ry="13" fill="#ea580c" stroke="#0a0a0a" stroke-width="1.2"/>
+            <ellipse cx="0" cy="0" rx="7" ry="13.5" fill="#f97316" stroke="#0a0a0a" stroke-width="1.2"/>
             <polygon points="-10,-1 -5,-7 -2,-1" fill="#0a0a0a"/>
             <polygon points="10,-1 5,-7 2,-1" fill="#0a0a0a"/>
             <path d="M-9,5 Q0,11 9,5 L6,7.5 L3,5.5 L0,8.5 L-3,5.5 L-6,7.5 Z" fill="#0a0a0a"/>
           </g>
           <!-- 南瓜樣式 B：深橘黃眼發光 Jack -->
           <g id="deco-pumpkin-b">
-            <ellipse cx="-10" cy="1" rx="10" ry="11" fill="#9a3412" stroke="#0a0a0a" stroke-width="2.1"/>
-            <ellipse cx="10" cy="1" rx="10" ry="11" fill="#9a3412" stroke="#0a0a0a" stroke-width="2.1"/>
-            <ellipse cx="-5" cy="0" rx="8.5" ry="12" fill="#c2410c" stroke="#0a0a0a" stroke-width="1.9"/>
-            <ellipse cx="5" cy="0" rx="8.5" ry="12" fill="#c2410c" stroke="#0a0a0a" stroke-width="1.9"/>
-            <ellipse cx="0" cy="0" rx="6.5" ry="12.5" fill="#ea580c" stroke="#0a0a0a" stroke-width="1.9"/>
-            <polygon points="-9,-1 -4,-6.5 -1.5,-1" fill="#fde047" stroke="#0a0a0a" stroke-width="0.8"/>
-            <polygon points="9,-1 4,-6.5 1.5,-1" fill="#fde047" stroke="#0a0a0a" stroke-width="0.8"/>
-            <path d="M-7,4.5 Q0,9.5 7,4.5 L4.5,6.5 L2,4.5 L0,7 L-2,4.5 L-4.5,6.5 Z" fill="#fde047" stroke="#0a0a0a" stroke-width="0.8"/>
+            <ellipse cx="-10" cy="1" rx="10" ry="11" fill="#9a3412" stroke="#0a0a0a" stroke-width="1.3"/>
+            <ellipse cx="10" cy="1" rx="10" ry="11" fill="#9a3412" stroke="#0a0a0a" stroke-width="1.3"/>
+            <ellipse cx="-5" cy="0" rx="8.5" ry="12" fill="#c2410c" stroke="#0a0a0a" stroke-width="1.2"/>
+            <ellipse cx="5" cy="0" rx="8.5" ry="12" fill="#c2410c" stroke="#0a0a0a" stroke-width="1.2"/>
+            <ellipse cx="0" cy="0" rx="6.5" ry="12.5" fill="#ea580c" stroke="#0a0a0a" stroke-width="1.2"/>
+            <polygon points="-9,-1 -4,-6.5 -1.5,-1" fill="#fde047" stroke="#0a0a0a" stroke-width="0.5"/>
+            <polygon points="9,-1 4,-6.5 1.5,-1" fill="#fde047" stroke="#0a0a0a" stroke-width="0.5"/>
+            <path d="M-7,4.5 Q0,9.5 7,4.5 L4.5,6.5 L2,4.5 L0,7 L-2,4.5 L-4.5,6.5 Z" fill="#fde047" stroke="#0a0a0a" stroke-width="0.5"/>
           </g>
           <!-- 南瓜樣式 C：金橘小南瓜（純黑眼） -->
           <g id="deco-pumpkin-c">
-            <ellipse cx="-8.5" cy="0.5" rx="8.5" ry="9.5" fill="#ea580c" stroke="#0a0a0a" stroke-width="1.9"/>
-            <ellipse cx="8.5" cy="0.5" rx="8.5" ry="9.5" fill="#ea580c" stroke="#0a0a0a" stroke-width="1.9"/>
-            <ellipse cx="-4" cy="0" rx="7" ry="10.2" fill="#f97316" stroke="#0a0a0a" stroke-width="1.7"/>
-            <ellipse cx="4" cy="0" rx="7" ry="10.2" fill="#f97316" stroke="#0a0a0a" stroke-width="1.7"/>
-            <ellipse cx="0" cy="0" rx="5.5" ry="10.6" fill="#fb923c" stroke="#0a0a0a" stroke-width="1.7"/>
+            <ellipse cx="-8.5" cy="0.5" rx="8.5" ry="9.5" fill="#ea580c" stroke="#0a0a0a" stroke-width="1.2"/>
+            <ellipse cx="8.5" cy="0.5" rx="8.5" ry="9.5" fill="#ea580c" stroke="#0a0a0a" stroke-width="1.2"/>
+            <ellipse cx="-4" cy="0" rx="7" ry="10.2" fill="#f97316" stroke="#0a0a0a" stroke-width="1.1"/>
+            <ellipse cx="4" cy="0" rx="7" ry="10.2" fill="#f97316" stroke="#0a0a0a" stroke-width="1.1"/>
+            <ellipse cx="0" cy="0" rx="5.5" ry="10.6" fill="#fb923c" stroke="#0a0a0a" stroke-width="1.1"/>
             <polygon points="-7.5,-0.5 -3.5,-5 -1.5,-0.5" fill="#0a0a0a"/>
             <polygon points="7.5,-0.5 3.5,-5 1.5,-0.5" fill="#0a0a0a"/>
           </g>
@@ -886,33 +889,33 @@
       return ZOMBIE_PALETTES[idx];
     }
 
-    // ---------- SVG 縫線殭屍產生器（支援萬聖節橘色南瓜帽與過金色後大頭殭屍） ----------
+    // ---------- SVG 縫線殭屍產生器（黑邊調細、支援主舞台緊密 viewBox 與萬聖節南瓜帽／大頭） ----------
     function createZombieSVG(palette = getCurrentPalette(), opts = {}) {
       const hasPumpkinHat = Boolean(opts.hasPumpkinHat);
       const isBigHead = Boolean(opts.isBigHead);
+      const usePaddedBox = Boolean(opts.paddedBox);
       const headScale = isBigHead ? 1.28 : 1.13;
       const headOriginY = isBigHead ? 43 : 48;
       const headRx = isBigHead ? 37.5 : 36;
       const headRy = isBigHead ? 36 : 35;
       const earLeftX = isBigHead ? 16.5 : 18;
       const earRightX = isBigHead ? 93.5 : 92;
+      const viewBox = usePaddedBox ? "-14 -16 138 156" : "0 0 110 132";
+      const svgCls = usePaddedBox ? "w-full h-full" : "w-full h-full overflow-visible";
 
       const pumpkinHatSvg = hasPumpkinHat
         ? `
-          <!-- 橘色南瓜帽（萬聖節過金色前顯示，無綠梗＋Jack 黑眼睛） -->
+          <!-- 橘色南瓜帽（萬聖節過金色前顯示，無綠梗＋Jack 黑眼睛，細黑邊） -->
           <g>
-            <!-- 南瓜帽分瓣 -->
-            <ellipse cx="36" cy="23" rx="18" ry="14" fill="#ea580c" stroke="#0a0a0a" stroke-width="3.2"/>
-            <ellipse cx="74" cy="23" rx="18" ry="14" fill="#ea580c" stroke="#0a0a0a" stroke-width="3.2"/>
-            <ellipse cx="45" cy="21" rx="15" ry="15" fill="#f97316" stroke="#0a0a0a" stroke-width="2.9"/>
-            <ellipse cx="65" cy="21" rx="15" ry="15" fill="#f97316" stroke="#0a0a0a" stroke-width="2.9"/>
-            <ellipse cx="55" cy="21" rx="12" ry="16" fill="#ff8c1a" stroke="#0a0a0a" stroke-width="2.9"/>
-            <!-- Jack-o'-lantern 黑色三角眼睛 -->
-            <polygon points="31,21 41,9.5 49.5,20" fill="#0a0a0a" stroke="#0a0a0a" stroke-width="1" stroke-linejoin="round"/>
-            <polygon points="79,21 69,9.5 60.5,20" fill="#0a0a0a" stroke="#0a0a0a" stroke-width="1" stroke-linejoin="round"/>
-            <!-- 帽子反光與額頭帽簷 -->
-            <path d="M51 10.5 Q55 8.5 59 10.5" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="2.2" stroke-linecap="round"/>
-            <path d="M19 29 Q55 21 91 29 Q91 34 86 35 Q55 28 24 35 Q19 34 19 29 Z" fill="#2a1103" stroke="#0a0a0a" stroke-width="2.1" stroke-linejoin="round"/>
+            <ellipse cx="36" cy="23" rx="18" ry="14" fill="#ea580c" stroke="#0a0a0a" stroke-width="1.9"/>
+            <ellipse cx="74" cy="23" rx="18" ry="14" fill="#ea580c" stroke="#0a0a0a" stroke-width="1.9"/>
+            <ellipse cx="45" cy="21" rx="15" ry="15" fill="#f97316" stroke="#0a0a0a" stroke-width="1.7"/>
+            <ellipse cx="65" cy="21" rx="15" ry="15" fill="#f97316" stroke="#0a0a0a" stroke-width="1.7"/>
+            <ellipse cx="55" cy="21" rx="12" ry="16" fill="#ff8c1a" stroke="#0a0a0a" stroke-width="1.7"/>
+            <polygon points="31,21 41,9.5 49.5,20" fill="#0a0a0a" stroke="#0a0a0a" stroke-width="0.6" stroke-linejoin="round"/>
+            <polygon points="79,21 69,9.5 60.5,20" fill="#0a0a0a" stroke="#0a0a0a" stroke-width="0.6" stroke-linejoin="round"/>
+            <path d="M51 10.5 Q55 8.5 59 10.5" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="2" stroke-linecap="round"/>
+            <path d="M19 29 Q55 21 91 29 Q91 34 86 35 Q55 28 24 35 Q19 34 19 29 Z" fill="#2a1103" stroke="#0a0a0a" stroke-width="1.3" stroke-linejoin="round"/>
           </g>
         `
         : "";
@@ -920,49 +923,49 @@
       const bigHeadMarkSvg = isBigHead
         ? `
           <!-- 大頭反光弧線與膨脹紋 -->
-          <path d="M31 28 Q39 19 48 21" fill="none" stroke="rgba(255,255,255,0.38)" stroke-width="3.2" stroke-linecap="round"/>
-          <path d="M77 25 L82 29 M81 24 L78 30" stroke="#0a0a0a" stroke-width="2" stroke-linecap="round" opacity="0.65"/>
+          <path d="M31 28 Q39 19 48 21" fill="none" stroke="rgba(255,255,255,0.38)" stroke-width="3" stroke-linecap="round"/>
+          <path d="M77 25 L82 29 M81 24 L78 30" stroke="#0a0a0a" stroke-width="1.4" stroke-linecap="round" opacity="0.65"/>
         `
         : "";
 
       return `
-        <svg viewBox="0 0 110 132" class="w-full h-full overflow-visible">
+        <svg viewBox="${viewBox}" class="${svgCls}">
           <!-- 雙腳 -->
-          <ellipse cx="42" cy="119" rx="10.5" ry="6.2" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="3.8"/>
-          <ellipse cx="68" cy="119" rx="10.5" ry="6.2" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="3.8"/>
+          <ellipse cx="42" cy="119" rx="10.5" ry="6.2" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="2.2"/>
+          <ellipse cx="68" cy="119" rx="10.5" ry="6.2" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="2.2"/>
           <!-- 短褲與身體 -->
-          <path d="M32 84 L78 84 L74 114 L58 114 L55 103 L52 114 L36 114 Z" fill="${palette.dark}" stroke="#0a0a0a" stroke-width="3.8" stroke-linejoin="round"/>
+          <path d="M32 84 L78 84 L74 114 L58 114 L55 103 L52 114 L36 114 Z" fill="${palette.dark}" stroke="#0a0a0a" stroke-width="2.2" stroke-linejoin="round"/>
           <!-- 頭部與五官群組 -->
           <g transform="translate(55 ${headOriginY}) scale(${headScale}) translate(-55 -50)">
             <!-- 耳朵 -->
-            <ellipse cx="${earLeftX}" cy="52" rx="8.5" ry="11.5" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="3.6"/>
-            <ellipse cx="${earRightX}" cy="52" rx="8.5" ry="11.5" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="3.6"/>
+            <ellipse cx="${earLeftX}" cy="52" rx="8.5" ry="11.5" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="2.0"/>
+            <ellipse cx="${earRightX}" cy="52" rx="8.5" ry="11.5" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="2.0"/>
             <!-- 頭 -->
-            <ellipse cx="55" cy="52" rx="${headRx}" ry="${headRy}" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="4.0"/>
+            <ellipse cx="55" cy="52" rx="${headRx}" ry="${headRy}" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="2.3"/>
             <!-- 頭髮 -->
-            <path d="M20 44 C19 16, 91 16, 90 44 C82 31, 70 30, 62 38 C53 29, 41 32, 33 41 C28 36, 23 39, 20 44 Z" fill="${palette.dark}" stroke="#0a0a0a" stroke-width="3.6" stroke-linejoin="round"/>
+            <path d="M20 44 C19 16, 91 16, 90 44 C82 31, 70 30, 62 38 C53 29, 41 32, 33 41 C28 36, 23 39, 20 44 Z" fill="${palette.dark}" stroke="#0a0a0a" stroke-width="2.0" stroke-linejoin="round"/>
             ${bigHeadMarkSvg}
             <!-- 亂線眼（左） -->
-            <circle cx="39" cy="48" r="10.8" fill="#0d0d0d" fill-opacity="0.18" stroke="#0a0a0a" stroke-width="2.5"/>
-            <path d="M31 46 C36 39, 46 42, 43 52 C39 58, 30 51, 35 43 C42 38, 49 48, 39 56 C32 54, 34 41, 44 45" fill="none" stroke="#050505" stroke-width="2.1"/>
+            <circle cx="39" cy="48" r="10.8" fill="#0d0d0d" fill-opacity="0.18" stroke="#0a0a0a" stroke-width="1.5"/>
+            <path d="M31 46 C36 39, 46 42, 43 52 C39 58, 30 51, 35 43 C42 38, 49 48, 39 56 C32 54, 34 41, 44 45" fill="none" stroke="#050505" stroke-width="1.3"/>
             <!-- 亂線眼（右） -->
-            <circle cx="71" cy="48" r="10.8" fill="#0d0d0d" fill-opacity="0.18" stroke="#0a0a0a" stroke-width="2.5"/>
-            <path d="M63 46 C68 39, 78 42, 75 52 C71 58, 62 51, 67 43 C74 38, 81 48, 71 56 C64 54, 66 41, 76 45" fill="none" stroke="#050505" stroke-width="2.1"/>
+            <circle cx="71" cy="48" r="10.8" fill="#0d0d0d" fill-opacity="0.18" stroke="#0a0a0a" stroke-width="1.5"/>
+            <path d="M63 46 C68 39, 78 42, 75 52 C71 58, 62 51, 67 43 C74 38, 81 48, 71 56 C64 54, 66 41, 76 45" fill="none" stroke="#050505" stroke-width="1.3"/>
             <!-- 鼻子 -->
-            <ellipse cx="55" cy="56" rx="4.6" ry="3.3" fill="${palette.nose}" stroke="#0a0a0a" stroke-width="2.2"/>
+            <ellipse cx="55" cy="56" rx="4.6" ry="3.3" fill="${palette.nose}" stroke="#0a0a0a" stroke-width="1.4"/>
             <!-- 縫線嘴 -->
-            <path d="M36 72 Q55 62 74 72" fill="none" stroke="#0a0a0a" stroke-width="3.4" stroke-linecap="round"/>
-            <line x1="41" y1="66" x2="42" y2="75" stroke="#0a0a0a" stroke-width="2.5" stroke-linecap="round"/>
-            <line x1="48" y1="63" x2="49" y2="72" stroke="#0a0a0a" stroke-width="2.5" stroke-linecap="round"/>
-            <line x1="55" y1="62" x2="55" y2="71" stroke="#0a0a0a" stroke-width="2.5" stroke-linecap="round"/>
-            <line x1="62" y1="63" x2="61" y2="72" stroke="#0a0a0a" stroke-width="2.5" stroke-linecap="round"/>
-            <line x1="69" y1="66" x2="68" y2="75" stroke="#0a0a0a" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M36 72 Q55 62 74 72" fill="none" stroke="#0a0a0a" stroke-width="1.9" stroke-linecap="round"/>
+            <line x1="41" y1="66" x2="42" y2="75" stroke="#0a0a0a" stroke-width="1.5" stroke-linecap="round"/>
+            <line x1="48" y1="63" x2="49" y2="72" stroke="#0a0a0a" stroke-width="1.5" stroke-linecap="round"/>
+            <line x1="55" y1="62" x2="55" y2="71" stroke="#0a0a0a" stroke-width="1.5" stroke-linecap="round"/>
+            <line x1="62" y1="63" x2="61" y2="72" stroke="#0a0a0a" stroke-width="1.5" stroke-linecap="round"/>
+            <line x1="69" y1="66" x2="68" y2="75" stroke="#0a0a0a" stroke-width="1.5" stroke-linecap="round"/>
             ${pumpkinHatSvg}
           </g>
           <!-- 下垂雙手（左） -->
-          <path d="M33 80 C20 79, 13 86, 14 95 C15 98, 18 97, 19 93 C20 101, 25 103, 27 96 C29 103, 35 102, 36 94 C39 97, 44 94, 43 87 C42 81, 38 80, 33 80 Z" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="3.4" stroke-linejoin="round"/>
+          <path d="M33 80 C20 79, 13 86, 14 95 C15 98, 18 97, 19 93 C20 101, 25 103, 27 96 C29 103, 35 102, 36 94 C39 97, 44 94, 43 87 C42 81, 38 80, 33 80 Z" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="2.0" stroke-linejoin="round"/>
           <!-- 下垂雙手（右） -->
-          <path d="M77 80 C90 79, 97 86, 96 95 C95 98, 92 97, 91 93 C90 101, 85 103, 83 96 C81 103, 75 102, 74 94 C71 97, 66 94, 67 87 C68 81, 72 80, 77 80 Z" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="3.4" stroke-linejoin="round"/>
+          <path d="M77 80 C90 79, 97 86, 96 95 C95 98, 92 97, 91 93 C90 101, 85 103, 83 96 C81 103, 75 102, 74 94 C71 97, 66 94, 67 87 C68 81, 72 80, 77 80 Z" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="2.0" stroke-linejoin="round"/>
         </svg>
       `;
     }
@@ -976,7 +979,6 @@
       if (!ctx || shootAudioBuffer) return;
       try {
         const sr = ctx.sampleRate;
-        // 射擊音：90ms 三角波由 240Hz 指數降至 55Hz，音量由 0.22 指數衰減
         const shootLen = Math.max(1, Math.round(sr * 0.09));
         const sb = ctx.createBuffer(1, shootLen, sr);
         const sd = sb.getChannelData(0);
@@ -993,7 +995,6 @@
         }
         shootAudioBuffer = sb;
 
-        // 失誤音：160ms 鋸齒波由 150Hz 線性降至 95Hz，音量由 0.14 指數衰減
         const missLen = Math.max(1, Math.round(sr * 0.16));
         const mb = ctx.createBuffer(1, missLen, sr);
         const md = mb.getChannelData(0);
@@ -1083,11 +1084,6 @@
     }
 
     // ---------- 遊戲狀態與常數 ----------
-    const POOL_SIZE = 14;
-    const IDLE_REBASE_THRESHOLD = 40;
-    const HARD_REBASE_THRESHOLD = 240;
-    const TRACK_TRANSITION = "transform 0.08s ease-out";
-
     const BEST_KEY = "shoot_zombie_endless_best";
     const MAX_CPS_KEY = "shoot_zombie_max_cps";
     const MODE_KEY = "shoot_zombie_mode";
@@ -1124,7 +1120,6 @@
     let historyMaxCpsDirty = false;
     let queue = [];
     let spawnedCount = 0;
-    let trackBaseId = 0;
     let missLock = false;
     let missLockTimerId = null;
     let jumpingZombieEl = null;
@@ -1148,19 +1143,18 @@
     let renderedLaneCount = 3;
     let demoTimerId = null;
 
-    // ---------- 幾何快取與 PNG 貼圖快取 ----------
-    const zombieSpriteCache = new Map();
+    // ---------- 幾何快取與 SVG 模板快取 ----------
+    const zombieSvgTemplateCache = new Map();
     let cachedPlayfieldW = 380;
     let cachedPlayfieldH = 500;
+    let cachedTopClipPx = 120;
     let cachedZombieSize = 140;
     let cachedStepPx = 95;
     let cachedImgBoxW = 172;
     let cachedImgBoxH = 195;
     let cachedImgFootOffset = 10;
-    let spriteTargetW = 0;
-    let spriteTargetH = 0;
-    let spriteTargetTag = "";
-    let pngBakeTimerId = null;
+    let visiblePoolSize = 8;
+    let layoutAnimTimerId = null;
     let demoNextShotMs = 0;
     let hitTimestamps = [];
     let cpsBuckets = new Array(TIMED_SECONDS).fill(0);
@@ -1199,7 +1193,7 @@
     // ---------- DOM 節點 ----------
     const shellEl = document.getElementById("game-shell");
     const playfieldEl = document.getElementById("playfield");
-    const zombieTrackEl = document.getElementById("zombie-track");
+    const zombieLayerEl = document.getElementById("zombie-layer");
     const fxLayerEl = document.getElementById("fx-layer");
     const scoreEl = document.getElementById("score-display");
     const timerEl = document.getElementById("timer-display");
@@ -1403,7 +1397,6 @@
         return;
       }
 
-      // 再次點擊同一秒紅點時收起
       if (selectedMissSec === secIdx && !resultMissReviewEl.classList.contains("hidden")) {
         resultMissReviewEl.classList.add("hidden");
         selectedMissSec = null;
@@ -1419,7 +1412,6 @@
           const lanesCls = snapLanes === 4 ? "lanes-4" : "lanes-3";
           const laneIndices = Array.from({ length: snapLanes }, (_, idx) => idx);
 
-          // 還原當下前景 3 隻殭屍（上=row 2, 中=row 1, 下=row 0 正解目標）
           const rowsHtml = [2, 1, 0]
             .map((r) => {
               const z = snap.upcoming[r];
@@ -1540,7 +1532,6 @@
         ? ""
         : `${linePath} L${(padL + innerW).toFixed(1)},${(padT + innerH).toFixed(1)} L${padL},${(padT + innerH).toFixed(1)} Z`;
 
-      // 疊畫先前歷史曲線（不包含剛存入的最後一筆本局）
       const prevRuns = hasHistory ? validRuns.slice(0, -1) : [];
       let historyLinesSvg = "";
       if (prevRuns.length > 0) {
@@ -1563,7 +1554,6 @@
           .join("");
       }
 
-      // 失誤標記紅點（外層透明大圓提升手機點擊命中率）
       let missDotsSvg = "";
       if (Array.isArray(missArr)) {
         missDotsSvg = pts
@@ -1660,7 +1650,6 @@
       }
     }
 
-    // 同時支援「長按滑動看數值」與「短點紅點展開截圖」（避免 pointer capture 吃掉 click）
     if (resultChartEl) {
       let chartDragging = false;
       let startX = 0;
@@ -1808,7 +1797,6 @@
       });
     }
 
-    // 依目前模式動態重建 3 行或 4 行觸控區與底部固定不動的 shoot 按鈕
     function renderLaneUI(force = false) {
       const lanes = getLaneCount();
       if (!force && renderedLaneCount === lanes) return;
@@ -1866,7 +1854,6 @@
       updateLiveCoach();
     }
 
-    // 快取即時提示狀態，只在文字或樣式真正變化時才寫入 DOM
     function updateLiveCoach() {
       if (!liveCoachHudEl || !livePaceArrowEl || !livePaceDeltaEl || !livePatternWarnEl) return;
       const shouldShow = liveCoachEnabled && state === "playing";
@@ -1892,7 +1879,6 @@
       let deltaText = `目標 ${targetCps.toFixed(1)}/s`;
       let pillCls = "inline-flex items-center justify-center gap-2.5 px-4 py-1.5 rounded-2xl bg-black/60 border border-white/25 shadow-lg";
 
-      // 配速上下箭頭提示（前 0.8 秒先穩定不亂跳）
       if (elapsed >= 0.8) {
         const expectedKills = targetCps * elapsed;
         const delta = score - expectedKills;
@@ -1932,7 +1918,6 @@
         liveCoachPillEl.className = pillCls;
       }
 
-      // 前方連點與大轉折預警
       const laneLabels = getLaneLabels();
       let warnText = "";
       let warnCls = "text-xl leading-none font-black text-[#fde047] coach-text-shadow pl-2 border-l border-white/30";
@@ -1964,7 +1949,6 @@
         livePatternWarnEl.classList.toggle("hidden", warnHidden);
       }
 
-      // 次一拍提前預告（若當前是相鄰換欄但下一拍要連點或大轉折）
       if (livePreviewWarnEl) {
         let previewText = "";
         if (!warnText && queue.length >= 3) {
@@ -2061,8 +2045,7 @@
       if (zombieScale3Label) zombieScale3Label.textContent = String(zombieScalePct3);
       safeSetStorage(ZOMBIE_SCALE_3_KEY, zombieScalePct3);
       if (shouldRender && getLaneCount() === 3 && queue.length > 0) {
-        layoutZombieTrack();
-        schedulePngBake(180);
+        layoutZombieQueue();
       }
     }
 
@@ -2072,9 +2055,176 @@
       if (zombieScale4Label) zombieScale4Label.textContent = String(zombieScalePct4);
       safeSetStorage(ZOMBIE_SCALE_4_KEY, zombieScalePct4);
       if (shouldRender && getLaneCount() === 4 && queue.length > 0) {
-        layoutZombieTrack();
-        schedulePngBake(180);
+        layoutZombieQueue();
       }
+    }
+
+    // ---------- 快取 SVG 模板（啟動時解析一次，生成新殭屍直接 cloneNode，零解碼與零 GC） ----------
+    function getZombieSvgTemplate(palette, hasPumpkinHat, isBigHead) {
+      const key = `${palette.skin}|${hasPumpkinHat ? 1 : 0}|${isBigHead ? 1 : 0}`;
+      let tpl = zombieSvgTemplateCache.get(key);
+      if (!tpl) {
+        const holder = document.createElement("div");
+        holder.innerHTML = createZombieSVG(palette, { hasPumpkinHat, isBigHead, paddedBox: true }).trim();
+        tpl = holder.firstElementChild;
+        if (tpl) {
+          tpl.setAttribute("aria-hidden", "true");
+          tpl.style.display = "block";
+          tpl.style.width = "100%";
+          tpl.style.height = "100%";
+          zombieSvgTemplateCache.set(key, tpl);
+        }
+      }
+      return tpl;
+    }
+
+    function prewarmZombieSprites(includeHalloween = false) {
+      ZOMBIE_PALETTES.forEach((palette) => {
+        getZombieSvgTemplate(palette, false, false);
+        if (includeHalloween) {
+          getZombieSvgTemplate(palette, true, false);
+          getZombieSvgTemplate(palette, false, true);
+        }
+      });
+    }
+
+    // ---------- 幾何測量與獨立 GPU 圖層定位（整數像素，零強制重排） ----------
+    function measurePlayfield() {
+      if (!playfieldEl) return false;
+      const w = playfieldEl.clientWidth || cachedPlayfieldW || 380;
+      const h = playfieldEl.clientHeight || cachedPlayfieldH || 500;
+      const topClip = Math.max(80, playfieldEl.offsetTop || 110);
+      const changed = w !== cachedPlayfieldW || h !== cachedPlayfieldH || topClip !== cachedTopClipPx;
+      cachedPlayfieldW = w;
+      cachedPlayfieldH = h;
+      cachedTopClipPx = topClip;
+      return changed;
+    }
+
+    function updateZombieMetrics() {
+      const lanes = getLaneCount();
+      const maxByWidth = cachedPlayfieldW / (lanes === 4 ? 2.68 : 2.0);
+      const maxByHeight = cachedPlayfieldH / 2.8;
+      const minBase = lanes === 4 ? 92 : 122;
+      const base = Math.max(minBase, Math.min(192, Math.min(maxByWidth, maxByHeight)));
+      const size = Math.round(base * (getZombieScalePct(lanes) / 100));
+      const unitPx = (size * 1.18) / 132;
+      cachedZombieSize = size;
+      cachedStepPx = Math.max(24, Math.round(size * 0.68));
+      cachedImgBoxW = Math.round(138 * unitPx);
+      cachedImgBoxH = Math.round(156 * unitPx);
+      cachedImgFootOffset = Math.round(8 * unitPx);
+
+      const neededRows = Math.ceil((cachedPlayfieldH + cachedTopClipPx + 24) / cachedStepPx) + 1;
+      visiblePoolSize = Math.max(6, Math.min(20, neededRows));
+    }
+
+    function getRowBottomPx(rowIndex) {
+      return 4 + rowIndex * cachedStepPx;
+    }
+
+    function getRowTranslateY(rowIndex) {
+      return -Math.round(4 + rowIndex * cachedStepPx - cachedImgFootOffset);
+    }
+
+    function createZombieNode(item, rowIndex, laneCenters = getLaneCenters()) {
+      const el = document.createElement("div");
+      el.className = "zombie-node";
+      el.style.left = laneCenters[item.lane] || laneCenters[0];
+      el.style.width = `${cachedImgBoxW}px`;
+      el.style.height = `${cachedImgBoxH}px`;
+      el.style.transform = `translate3d(-50%, ${getRowTranslateY(rowIndex)}px, 0)`;
+      const tpl = getZombieSvgTemplate(item.palette, item.hasPumpkinHat, item.isBigHead);
+      if (tpl) {
+        el.appendChild(tpl.cloneNode(true));
+      }
+      item.el = el;
+      return el;
+    }
+
+    function disableZombieAnimBriefly() {
+      if (!zombieLayerEl) return;
+      if (layoutAnimTimerId) {
+        clearTimeout(layoutAnimTimerId);
+        layoutAnimTimerId = null;
+      }
+      zombieLayerEl.classList.add("zombie-no-anim");
+      layoutAnimTimerId = setTimeout(() => {
+        layoutAnimTimerId = null;
+        if (zombieLayerEl) zombieLayerEl.classList.remove("zombie-no-anim");
+      }, 34);
+    }
+
+    function layoutZombieQueue() {
+      if (!zombieLayerEl || queue.length === 0) return;
+      updateZombieMetrics();
+      disableZombieAnimBriefly();
+      const laneCenters = getLaneCenters();
+      const wStr = `${cachedImgBoxW}px`;
+      const hStr = `${cachedImgBoxH}px`;
+
+      while (queue.length < visiblePoolSize) {
+        const nextItem = fillNextZombieData({ id: 0, lane: 0, palette: ZOMBIE_PALETTES[0], hasPumpkinHat: false, isBigHead: false, el: null });
+        const newEl = createZombieNode(nextItem, queue.length, laneCenters);
+        zombieLayerEl.prepend(newEl);
+        queue.push(nextItem);
+      }
+
+      for (let i = 0; i < queue.length; i++) {
+        const item = queue[i];
+        const el = item.el;
+        if (!el) continue;
+        const ty = getRowTranslateY(i);
+        el.style.left = laneCenters[item.lane] || laneCenters[0];
+        el.style.width = wStr;
+        el.style.height = hStr;
+        el.style.transform = `translate3d(-50%, ${ty}px, 0)`;
+        if (el === jumpingZombieEl) {
+          el.style.setProperty("--base-y", `${ty}px`);
+        }
+      }
+    }
+
+    // ---------- 殭屍隊列管理 ----------
+    function randomLane() {
+      return Math.floor(Math.random() * getLaneCount());
+    }
+
+    function fillNextZombieData(target) {
+      const stageIdx = Math.floor(spawnedCount / Math.max(1, getActiveColorStep()));
+      const palette = ZOMBIE_PALETTES[stageIdx % ZOMBIE_PALETTES.length];
+      const isHalloween = isHalloweenMode();
+      const hasPumpkinHat = isHalloween && stageIdx < ZOMBIE_PALETTES.length;
+      const isBigHead = isHalloween && stageIdx >= ZOMBIE_PALETTES.length;
+      target.id = spawnedCount;
+      target.lane = randomLane();
+      target.palette = palette;
+      target.hasPumpkinHat = hasPumpkinHat;
+      target.isBigHead = isBigHead;
+      spawnedCount += 1;
+      return target;
+    }
+
+    function initQueue() {
+      if (!zombieLayerEl) return;
+      spawnedCount = 0;
+      updateZombieMetrics();
+      disableZombieAnimBriefly();
+
+      zombieLayerEl.innerHTML = "";
+      queue = [];
+      const laneCenters = getLaneCenters();
+      const frag = document.createDocumentFragment();
+
+      for (let i = 0; i < visiblePoolSize; i++) {
+        const item = fillNextZombieData({ id: 0, lane: 0, palette: ZOMBIE_PALETTES[0], hasPumpkinHat: false, isBigHead: false, el: null });
+        queue.push(item);
+      }
+      // 反向插入：最新的在最前面（底層），row 0 在最後面（最前排），完全免去手動改 z-index
+      for (let i = queue.length - 1; i >= 0; i--) {
+        frag.appendChild(createZombieNode(queue[i], i, laneCenters));
+      }
+      zombieLayerEl.appendChild(frag);
     }
 
     function applyDemoCPS(cps) {
@@ -2128,7 +2278,6 @@
       if (currentCPS > sessionMaxCPS) {
         sessionMaxCPS = currentCPS;
       }
-      // 示範模式不覆蓋真實玩家的歷史最高 CPS
       if (gameMode !== "demo" && currentCPS > historyMaxCPS) {
         historyMaxCPS = currentCPS;
         historyMaxCpsDirty = true;
@@ -2155,266 +2304,6 @@
         }
       }
       updateLiveCoach();
-    }
-
-    // ---------- 預烘烤 PNG 貼圖快取（讓 GPU 直接貼圖、零 SVG 重複解析） ----------
-    function getSpriteKey(palette, hasPumpkinHat, isBigHead) {
-      return `${palette.skin}|${hasPumpkinHat ? 1 : 0}|${isBigHead ? 1 : 0}`;
-    }
-
-    function buildSpriteSvgDataUrl(palette, opts) {
-      const raw = createZombieSVG(palette, opts).trim();
-      const padded = raw.replace(
-        /^<svg[^>]*>/i,
-        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14 -16 138 156" width="276" height="312">`
-      );
-      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(padded)}`;
-    }
-
-    function updateMountedSpritesForEntry(entry) {
-      if (!entry || !entry.src) return;
-      for (let i = 0; i < queue.length; i++) {
-        const item = queue[i];
-        const el = item && item.el;
-        if (el && el.dataset.spriteKey === entry.key && el.dataset.spriteTag !== entry.pngTag) {
-          el.dataset.spriteTag = entry.pngTag;
-          el.src = entry.src;
-        }
-      }
-    }
-
-    function bakeEntryToPng(entry, palette, hasPumpkinHat, isBigHead) {
-      if (!entry || !spriteTargetW || !spriteTargetH) return;
-      const tag = spriteTargetTag;
-      if (entry.pngTag === tag && entry.src !== entry.svgSrc) return;
-      if (entry.bakingTag === tag) return;
-      entry.bakingTag = tag;
-
-      const img = new Image();
-      img.decoding = "async";
-      img.onload = () => {
-        if (entry.bakingTag !== tag || tag !== spriteTargetTag) return;
-        try {
-          const off = document.createElement("canvas");
-          off.width = spriteTargetW;
-          off.height = spriteTargetH;
-          const offCtx = off.getContext("2d");
-          if (offCtx) {
-            offCtx.imageSmoothingEnabled = true;
-            offCtx.imageSmoothingQuality = "high";
-            offCtx.drawImage(img, 0, 0, spriteTargetW, spriteTargetH);
-            const pngUrl = off.toDataURL("image/png");
-            entry.src = pngUrl;
-            entry.pngTag = tag;
-            // 保持解碼後的貼圖留在瀏覽器記憶體
-            const hot = new Image();
-            hot.src = pngUrl;
-            hot.decode?.().catch(() => {});
-            entry.preloadImg = hot;
-            updateMountedSpritesForEntry(entry);
-          }
-        } catch {
-          // 若環境限制 canvas 匯出，自動維持 svgDataUrl 貼圖正常顯示
-        } finally {
-          entry.bakingTag = "";
-        }
-      };
-      img.onerror = () => {
-        entry.bakingTag = "";
-      };
-      img.src = entry.svgSrc;
-    }
-
-    function getOrCreateSpriteEntry(palette, hasPumpkinHat, isBigHead) {
-      const key = getSpriteKey(palette, hasPumpkinHat, isBigHead);
-      let entry = zombieSpriteCache.get(key);
-      if (!entry) {
-        const svgSrc = buildSpriteSvgDataUrl(palette, { hasPumpkinHat, isBigHead });
-        entry = { key, svgSrc, src: svgSrc, pngTag: "svg", bakingTag: "", preloadImg: null, palette, hasPumpkinHat, isBigHead };
-        zombieSpriteCache.set(key, entry);
-      }
-      if (spriteTargetTag && entry.pngTag !== spriteTargetTag && entry.bakingTag !== spriteTargetTag) {
-        bakeEntryToPng(entry, palette, hasPumpkinHat, isBigHead);
-      }
-      return entry;
-    }
-
-    function prewarmZombieSprites(includeHalloween = false) {
-      ZOMBIE_PALETTES.forEach((palette) => {
-        getOrCreateSpriteEntry(palette, false, false);
-        if (includeHalloween) {
-          getOrCreateSpriteEntry(palette, true, false);
-          getOrCreateSpriteEntry(palette, false, true);
-        }
-      });
-    }
-
-    function schedulePngBake(delayMs = 180) {
-      if (pngBakeTimerId) {
-        clearTimeout(pngBakeTimerId);
-        pngBakeTimerId = null;
-      }
-      pngBakeTimerId = setTimeout(() => {
-        pngBakeTimerId = null;
-        prewarmZombieSprites(isHalloweenMode());
-      }, delayMs);
-    }
-
-    function applySpriteToImg(el, item) {
-      if (!el || !item) return;
-      const entry = getOrCreateSpriteEntry(item.palette, item.hasPumpkinHat, item.isBigHead);
-      if (el.dataset.spriteKey !== entry.key || el.dataset.spriteTag !== entry.pngTag) {
-        el.dataset.spriteKey = entry.key;
-        el.dataset.spriteTag = entry.pngTag;
-        el.src = entry.src;
-      }
-    }
-
-    // ---------- 幾何測量與單層 GPU 軌道定位 ----------
-    function measurePlayfield() {
-      if (!playfieldEl) return false;
-      const w = playfieldEl.clientWidth || cachedPlayfieldW || 380;
-      const h = playfieldEl.clientHeight || cachedPlayfieldH || 500;
-      const changed = w !== cachedPlayfieldW || h !== cachedPlayfieldH;
-      cachedPlayfieldW = w;
-      cachedPlayfieldH = h;
-      return changed;
-    }
-
-    function updateZombieMetrics() {
-      const lanes = getLaneCount();
-      const maxByWidth = cachedPlayfieldW / (lanes === 4 ? 2.68 : 2.0);
-      const maxByHeight = cachedPlayfieldH / 2.8;
-      const minBase = lanes === 4 ? 92 : 122;
-      const base = Math.max(minBase, Math.min(192, Math.min(maxByWidth, maxByHeight)));
-      const size = Math.round(base * (getZombieScalePct(lanes) / 100));
-      const unitPx = (size * 1.18) / 132;
-      const boxW = 138 * unitPx;
-      const boxH = 156 * unitPx;
-      cachedZombieSize = size;
-      cachedStepPx = Math.round(size * 0.68);
-      cachedImgBoxW = boxW;
-      cachedImgBoxH = boxH;
-      cachedImgFootOffset = 8 * unitPx;
-
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const targetW = Math.min(360, Math.max(64, Math.round(boxW * dpr)));
-      const targetH = Math.round((targetW * 156) / 138);
-      spriteTargetW = targetW;
-      spriteTargetH = targetH;
-      spriteTargetTag = `${targetW}x${targetH}`;
-    }
-
-    function getRowBottomPx(rowIndex) {
-      return 4 + rowIndex * cachedStepPx;
-    }
-
-    function positionZombieEl(el, item, laneCenters = getLaneCenters()) {
-      if (!el || !item) return;
-      const relRow = item.id - trackBaseId;
-      const bottomPx = 4 + relRow * cachedStepPx;
-      const baseY = -(bottomPx - cachedImgFootOffset);
-      el.style.left = laneCenters[item.lane] || laneCenters[0];
-      el.style.zIndex = String(10000 - relRow);
-      el.style.setProperty("--base-y", `${baseY.toFixed(2)}px`);
-      el.style.transform = `translate3d(-50%, ${baseY.toFixed(2)}px, 0)`;
-    }
-
-    function setTrackSnapY(yPx) {
-      if (!zombieTrackEl) return;
-      zombieTrackEl.style.transition = "none";
-      zombieTrackEl.style.transform = `translate3d(0, ${yPx}px, 0)`;
-      void zombieTrackEl.offsetWidth;
-      zombieTrackEl.style.transition = TRACK_TRANSITION;
-    }
-
-    function rebaseTrack() {
-      if (!zombieTrackEl || queue.length === 0) return;
-      trackBaseId = score;
-      const laneCenters = getLaneCenters();
-      for (let i = 0; i < queue.length; i++) {
-        positionZombieEl(queue[i].el, queue[i], laneCenters);
-      }
-      setTrackSnapY(0);
-    }
-
-    function layoutZombieTrack() {
-      if (!zombieTrackEl || queue.length === 0) return;
-      updateZombieMetrics();
-      trackBaseId = score;
-      const laneCenters = getLaneCenters();
-      const wStr = `${cachedImgBoxW.toFixed(2)}px`;
-      const hStr = `${cachedImgBoxH.toFixed(2)}px`;
-      for (let i = 0; i < queue.length; i++) {
-        const item = queue[i];
-        const el = item.el;
-        if (!el) continue;
-        el.style.width = wStr;
-        el.style.height = hStr;
-        positionZombieEl(el, item, laneCenters);
-      }
-      setTrackSnapY(0);
-    }
-
-    // ---------- 殭屍隊列與物件池管理 ----------
-    function randomLane() {
-      return Math.floor(Math.random() * getLaneCount());
-    }
-
-    function fillNextZombieData(target) {
-      const stageIdx = Math.floor(spawnedCount / Math.max(1, getActiveColorStep()));
-      const palette = ZOMBIE_PALETTES[stageIdx % ZOMBIE_PALETTES.length];
-      const isHalloween = isHalloweenMode();
-      // 萬聖節模式：前 5 段配色（藍、紅、紫、綠、金黃）戴橘色南瓜帽，過了金色後變成無南瓜帽的大頭殭屍
-      const hasPumpkinHat = isHalloween && stageIdx < ZOMBIE_PALETTES.length;
-      const isBigHead = isHalloween && stageIdx >= ZOMBIE_PALETTES.length;
-      target.id = spawnedCount;
-      target.lane = randomLane();
-      target.palette = palette;
-      target.hasPumpkinHat = hasPumpkinHat;
-      target.isBigHead = isBigHead;
-      spawnedCount += 1;
-      return target;
-    }
-
-    function createZombieImgEl() {
-      const img = document.createElement("img");
-      img.className = "zombie-node";
-      img.alt = "";
-      img.draggable = false;
-      img.decoding = "sync";
-      return img;
-    }
-
-    function initQueue() {
-      if (!zombieTrackEl) return;
-      spawnedCount = 0;
-      trackBaseId = 0;
-      updateZombieMetrics();
-
-      // 重玩時直接回收既有的 14 個 <img> 節點，零 DOM 增刪
-      if (queue.length !== POOL_SIZE) {
-        zombieTrackEl.innerHTML = "";
-        queue = [];
-        for (let i = 0; i < POOL_SIZE; i++) {
-          const el = createZombieImgEl();
-          zombieTrackEl.appendChild(el);
-          queue.push({ id: 0, lane: 0, palette: ZOMBIE_PALETTES[0], hasPumpkinHat: false, isBigHead: false, el });
-        }
-      }
-
-      const laneCenters = getLaneCenters();
-      const wStr = `${cachedImgBoxW.toFixed(2)}px`;
-      const hStr = `${cachedImgBoxH.toFixed(2)}px`;
-      for (let i = 0; i < queue.length; i++) {
-        const item = fillNextZombieData(queue[i]);
-        item.el.classList.remove("zombie-miss-jump");
-        item.el.style.width = wStr;
-        item.el.style.height = hStr;
-        applySpriteToImg(item.el, item);
-        positionZombieEl(item.el, item, laneCenters);
-      }
-      setTrackSnapY(0);
     }
 
     function spawnMuzzleFX(lane) {
@@ -2528,7 +2417,6 @@
       const mid = avgOf(buckets.slice(seg1, seg2));
       const late = avgOf(buckets.slice(seg2, len));
 
-      // 節奏穩定度（標準差 / 變異係數）
       const mean = avgOf(buckets);
       const variance = buckets.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / len;
       const stdDev = Math.sqrt(variance);
@@ -2551,7 +2439,6 @@
         `<div>穩定度 <span class="text-[#c77dff]">${stability}%</span>（SD ${stdDev.toFixed(2)}）· <b>${styleLabel}</b></div>`
       ];
 
-      // 進步幅度提示（對比近 5 局平均）
       if (Array.isArray(avgBuckets) && avgBuckets.length === buckets.length) {
         const histMean = avgOf(avgBuckets);
         if (histMean > 0) {
@@ -2605,7 +2492,6 @@
       if (resultMissReviewEl) resultMissReviewEl.classList.add("hidden");
       if (resultModeBadgeEl) resultModeBadgeEl.textContent = getModeBadgeText();
 
-      // 限時四種模式各自寫入最近 5 局曲線紀錄（不互相混用）
       let avgBuckets = null;
       let historyRuns = null;
       if (isTimedMode()) {
@@ -2623,7 +2509,6 @@
       }
       if (resultOverlay) resultOverlay.classList.remove("hidden");
 
-      // 防誤觸：結算後鎖定「再玩一次」與「回首頁」按鈕 0.8 秒
       if (restartUnlockTimerId) clearTimeout(restartUnlockTimerId);
       if (restartBtn) {
         restartBtn.disabled = true;
@@ -2726,7 +2611,6 @@
 
       applyModeUI();
       renderLaneUI(false);
-      // 強制瀏覽器立刻重算遊戲區高度（避免切換三／四行後開場抓到舊高度）
       if (playfieldEl) void playfieldEl.offsetHeight;
       measurePlayfield();
       applyJumpDuration(jumpDurationSec);
@@ -2737,18 +2621,16 @@
       applyZombieScale4(zombieScalePct4, false);
       applyDemoCPS(demoCPS);
       applyTargetScore(targetScoreGoal);
-      initQueue();
       prewarmZombieSprites(isHalloweenMode());
+      initQueue();
       updateHUD();
       updateTimerDisplay();
       updateCPS();
 
-      // 下一幀再確認一次尺寸，確保手機瀏覽器在版面穩定後比例完全正確
       requestAnimationFrame(() => {
         if ((state === "countdown" || state === "playing") && queue.length > 0 && !missLock) {
           if (measurePlayfield()) {
-            layoutZombieTrack();
-            prewarmZombieSprites(isHalloweenMode());
+            layoutZombieQueue();
           }
         }
       });
@@ -2834,18 +2716,32 @@
         hitTimestamps.push(now);
         updateHUD();
 
-        // 回收最前排節點至隊伍最上方（零 DOM 建立／銷毀）
-        const recycled = queue.shift();
-        fillNextZombieData(recycled);
-        applySpriteToImg(recycled.el, recycled);
-        positionZombieEl(recycled.el, recycled);
-        queue.push(recycled);
+        if (zombieLayerEl && zombieLayerEl.classList.contains("zombie-no-anim")) {
+          if (layoutAnimTimerId) {
+            clearTimeout(layoutAnimTimerId);
+            layoutAnimTimerId = null;
+          }
+          zombieLayerEl.classList.remove("zombie-no-anim");
+        }
 
-        // 只更新外層單一 GPU 軌道 translate3d（與原版相同 0.08s ease-out 滑動曲線）
-        if (score - trackBaseId >= HARD_REBASE_THRESHOLD) {
-          rebaseTrack();
-        } else if (zombieTrackEl) {
-          zombieTrackEl.style.transform = `translate3d(0, ${(score - trackBaseId) * cachedStepPx}px, 0)`;
+        if (frontItem.el) {
+          frontItem.el.remove();
+          frontItem.el = null;
+        }
+        queue.shift();
+
+        if (zombieLayerEl) {
+          const nextItem = fillNextZombieData({ id: 0, lane: 0, palette: ZOMBIE_PALETTES[0], hasPumpkinHat: false, isBigHead: false, el: null });
+          const newEl = createZombieNode(nextItem, queue.length, getLaneCenters());
+          zombieLayerEl.prepend(newEl);
+          queue.push(nextItem);
+        }
+
+        for (let i = 0; i < queue.length - 1; i++) {
+          const el = queue[i].el;
+          if (el) {
+            el.style.transform = `translate3d(-50%, ${getRowTranslateY(i)}px, 0)`;
+          }
         }
         updateCPS();
       } else {
@@ -2853,13 +2749,11 @@
         missCount += 1;
         combo = 0;
 
-        // 萬聖節南瓜帽與一般模式相同，只有過金色後的大頭殭屍才拉長跳動時間並加大上下跳動幅度
         const isBigHeadMiss = isHalloweenMode() && Boolean(frontItem.isBigHead);
         const activeJumpSec = isBigHeadMiss ? (jumpDurationSec + halloweenExtraJumpSec) : jumpDurationSec;
         const jumpAmpPx = isBigHeadMiss ? BIG_HEAD_JUMP_AMP_PX : NORMAL_JUMP_AMP_PX;
         const jumpPeakScale = isBigHeadMiss ? BIG_HEAD_JUMP_PEAK_SCALE : NORMAL_JUMP_PEAK_SCALE;
 
-        // 診斷當下失誤類型並截取前方 3 隻殭屍快照（僅留當下這局）
         let type = "跨欄失誤";
         let desc = "誤按到無關的空欄";
         if (lastHitLane !== null && lane === lastHitLane) {
@@ -2923,6 +2817,7 @@
         if (!missLock && frontItem.el) {
           missLock = true;
           jumpingZombieEl = frontItem.el;
+          jumpingZombieEl.style.setProperty("--base-y", `${getRowTranslateY(0)}px`);
           jumpingZombieEl.style.setProperty("--jump-duration", `${activeJumpSec}s`);
           jumpingZombieEl.style.setProperty("--jump-amp", `${jumpAmpPx}px`);
           jumpingZombieEl.style.setProperty("--jump-peak-scale", String(jumpPeakScale));
@@ -3054,7 +2949,6 @@
       });
     }
 
-    // 首頁「限時模式」主分類展開／收合
     if (homeTimedToggleBtn && homeTimedSubmenuEl) {
       homeTimedToggleBtn.addEventListener("click", () => {
         const isHidden = homeTimedSubmenuEl.classList.toggle("hidden");
@@ -3149,10 +3043,6 @@
           practiceElapsed += dt;
         }
         updateTimerDisplay();
-        // 空檔靜默歸零軌道座標，避免無限練習或高連擊累積過大 transform
-        if (!missLock && lastHitMs > 0 && now - lastHitMs > 110 && score - trackBaseId >= IDLE_REBASE_THRESHOLD) {
-          rebaseTrack();
-        }
       }
       if (state !== "locked" && state !== "home") {
         updateCPS();
@@ -3162,8 +3052,7 @@
     window.addEventListener("resize", () => {
       if (state !== "locked" && state !== "home" && queue.length > 0 && !missLock) {
         if (measurePlayfield()) {
-          layoutZombieTrack();
-          schedulePngBake(180);
+          layoutZombieQueue();
         }
       }
     });
@@ -3177,8 +3066,7 @@
       const ro = new ResizeObserver(() => {
         if (state !== "locked" && state !== "home" && queue.length > 0 && !missLock) {
           if (measurePlayfield()) {
-            layoutZombieTrack();
-            schedulePngBake(180);
+            layoutZombieQueue();
           }
         }
       });
