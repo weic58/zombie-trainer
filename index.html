@@ -32,6 +32,7 @@
       overflow: hidden;
       background: #14120a;
       font-family: "Arial Black", "Impact", system-ui, sans-serif;
+      touch-action: manipulation;
     }
 
     /* 靜態欄數格線（避免動態切換四行時 Tailwind Play CDN 非同步載入造成按鈕直排擠扁遊戲區） */
@@ -93,11 +94,26 @@
       text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
     }
 
+    /* 回收池中的殭屍貼圖節點（零重排、零 SVG 濾鏡） */
+    .zombie-node {
+      position: absolute;
+      bottom: 0;
+      margin: 0;
+      padding: 0;
+      display: block;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-user-drag: none;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
     /* 沒打到時的殭屍上下跳動動畫（時間與幅度由 CSS 變數控制，大頭會跳更高更久） */
     @keyframes zombieJump {
-      0%   { transform: translate3d(-50%, var(--base-y, -12px), 0) scale(1.03); }
-      50%  { transform: translate3d(-50%, calc(var(--base-y, -12px) - var(--jump-amp, 42px)), 0) scale(var(--jump-peak-scale, 1.06)); }
-      100% { transform: translate3d(-50%, var(--base-y, -12px), 0) scale(1.03); }
+      0%   { transform: translate3d(-50%, var(--base-y, -4px), 0) scale(1); }
+      50%  { transform: translate3d(-50%, calc(var(--base-y, -4px) - var(--jump-amp, 42px)), 0) scale(var(--jump-peak-scale, 1.06)); }
+      100% { transform: translate3d(-50%, var(--base-y, -4px), 0) scale(1); }
     }
     .zombie-miss-jump {
       animation: zombieJump var(--jump-duration, 0.5s) cubic-bezier(0.28, 0.84, 0.42, 1) !important;
@@ -170,7 +186,7 @@
 </head>
 <body class="flex items-center justify-center">
   <!-- 手機直螢幕主容器 -->
-  <div id="game-shell" class="relative w-full max-w-[460px] h-[100dvh] graveyard-bg overflow-hidden flex flex-col shadow-2xl border-x border-[#2b2205]">
+  <div id="game-shell" class="relative w-full max-w-[460px] h-[100dvh] graveyard-bg overflow-hidden flex flex-col shadow-2xl border-x border-[#2b2205]" style="touch-action:manipulation;">
 
     <!-- 上方枯枝與蜘蛛網背景裝飾 -->
     <svg class="absolute top-0 left-0 w-full h-40 pointer-events-none z-0" viewBox="0 0 400 160" preserveAspectRatio="xMidYMin slice">
@@ -199,7 +215,7 @@
       <path d="M-10 38 Q45 12 105 46 Q155 62 215 36 Q290 12 410 42" fill="none" stroke="#0b0b0b" stroke-width="14" stroke-linecap="round"/>
     </svg>
 
-    <!-- 頂部 HUD：極簡分數 / 每秒點擊數 / 暫停（獨立圖層避免與動態 Canvas 互相重繪） -->
+    <!-- 頂部 HUD：極簡分數 / 每秒點擊數 / 暫停（獨立圖層避免互相重繪） -->
     <div class="relative z-20 flex items-start justify-between px-3 safe-top" style="transform:translate3d(0,0,0); contain:layout style;">
       <div class="flex flex-col gap-1">
         <!-- 分數 / 時間板（極簡黑底橘框，貼近參考圖） -->
@@ -235,8 +251,8 @@
     </div>
 
     <!-- 殭屍隊列遊戲區（彈性高度，確保底部殭屍完整顯示不切到） -->
-    <div id="playfield" class="relative w-full flex-1 min-h-0 z-10 overflow-visible" style="padding-bottom: 18px;">
-      <!-- 頂端半透明放大即時提示（預設隱藏，移除 backdrop-blur 避免拖慢動態 Canvas） -->
+    <div id="playfield" class="relative w-full flex-1 min-h-0 z-10 overflow-visible" style="padding-bottom: 18px; contain:layout style;">
+      <!-- 頂端半透明放大即時提示（預設隱藏，移除 backdrop-blur 保持滿幀） -->
       <div id="live-coach-hud" class="hidden absolute top-1 left-1/2 z-[25] flex flex-col items-center gap-1 pointer-events-none w-[94%]" style="transform:translate3d(-50%,0,0); contain:layout style;">
         <div id="live-coach-pill" class="inline-flex items-center justify-center gap-2.5 px-4 py-1.5 rounded-2xl bg-black/60 border border-white/25 shadow-lg">
           <span id="live-pace-arrow" class="text-2xl leading-none font-black text-[#6ee787] coach-text-shadow">● 穩住</span>
@@ -246,10 +262,9 @@
         <div id="live-preview-warn" class="hidden px-3 py-0.5 rounded-xl bg-black/60 border border-white/20 text-xs font-black text-[#fde047] coach-text-shadow-sm"></div>
       </div>
 
-      <!-- 動態殭屍容器（單一 Canvas 獨立合成圖層，搭配 1:1 尺寸快取精靈圖） -->
+      <!-- 動態殭屍容器：單一 GPU 合成軌道 + 回收物件池（零每幀 Canvas 重繪、滿幀滑動） -->
       <div id="zombie-layer" class="absolute inset-0 pointer-events-none">
-        <canvas id="zombie-canvas" class="pointer-events-none" style="position:absolute; left:-24px; top:-150px; will-change:transform; transform:translate3d(0,0,0);"></canvas>
-        <div id="zombie-dom-fallback" class="absolute inset-0 pointer-events-none overflow-visible"></div>
+        <div id="zombie-track" class="absolute inset-0 pointer-events-none" style="transform:translate3d(0,0,0); transition:transform 0.08s ease-out; will-change:transform; backface-visibility:hidden; -webkit-backface-visibility:hidden;"></div>
       </div>
       <!-- 特效容器 -->
       <div id="fx-layer" class="absolute inset-0 pointer-events-none"></div>
@@ -261,7 +276,7 @@
       </div>
     </div>
 
-    <!-- 底部鐵柵欄與粉紫色準星 shoot 按鈕（獨立圖層隔離 SVG 陰影重繪） -->
+    <!-- 底部鐵柵欄與粉紫色準星 shoot 按鈕（獨立圖層隔離重繪） -->
     <div id="bottom-bar" class="relative z-20 w-full shrink-0 pt-2 pb-2 px-1" style="transform:translate3d(0,0,0); contain:layout style;">
       <!-- 鐵柵欄背景 SVG（一般模式） -->
       <svg id="bottom-fence-bg" class="absolute bottom-0 left-0 w-full h-24 pointer-events-none opacity-85" viewBox="0 0 400 100" preserveAspectRatio="none">
@@ -362,11 +377,12 @@
         <use href="#deco-pumpkin-a" transform="translate(382 114) scale(1.32) rotate(5)"/>
       </svg>
 
-      <!-- 射擊按鈕列（由 JS 依模式動態切換 3 行或 4 行，保持按鈕固定不動） -->
+      <!-- 射擊按鈕列（由 JS 依模式動態切換 3 行或 4 行，保持按鈕固定不動且移除即時 drop-shadow 濾鏡） -->
       <div id="shoot-buttons-row" class="relative z-10 lanes-3 gap-1 place-items-center">
         <!-- 左 -->
         <button class="shoot-btn" data-lane="0" aria-label="射擊左邊">
-          <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-[0_6px_8px_rgba(0,0,0,0.65)]">
+          <svg viewBox="0 0 120 124" class="w-full h-full">
+            <circle cx="60" cy="65" r="52" fill="rgba(0,0,0,0.45)"/>
             <circle cx="60" cy="60" r="52" fill="rgba(18,8,24,0.86)" stroke="#000" stroke-width="6"/>
             <circle cx="60" cy="60" r="46" fill="none" stroke="#e865ff" stroke-width="6"/>
             <circle cx="60" cy="60" r="39" fill="none" stroke="#9d17b5" stroke-width="2"/>
@@ -381,7 +397,8 @@
 
         <!-- 中 -->
         <button class="shoot-btn" data-lane="1" aria-label="射擊中間">
-          <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-[0_6px_8px_rgba(0,0,0,0.65)]">
+          <svg viewBox="0 0 120 124" class="w-full h-full">
+            <circle cx="60" cy="65" r="52" fill="rgba(0,0,0,0.45)"/>
             <circle cx="60" cy="60" r="52" fill="rgba(18,8,24,0.86)" stroke="#000" stroke-width="6"/>
             <circle cx="60" cy="60" r="46" fill="none" stroke="#e865ff" stroke-width="6"/>
             <circle cx="60" cy="60" r="39" fill="none" stroke="#9d17b5" stroke-width="2"/>
@@ -396,7 +413,8 @@
 
         <!-- 右 -->
         <button class="shoot-btn" data-lane="2" aria-label="射擊右邊">
-          <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-[0_6px_8px_rgba(0,0,0,0.65)]">
+          <svg viewBox="0 0 120 124" class="w-full h-full">
+            <circle cx="60" cy="65" r="52" fill="rgba(0,0,0,0.45)"/>
             <circle cx="60" cy="60" r="52" fill="rgba(18,8,24,0.86)" stroke="#000" stroke-width="6"/>
             <circle cx="60" cy="60" r="46" fill="none" stroke="#e865ff" stroke-width="6"/>
             <circle cx="60" cy="60" r="39" fill="none" stroke="#9d17b5" stroke-width="2"/>
@@ -949,13 +967,61 @@
       `;
     }
 
-    // ---------- 簡單 Web Audio 音效 ----------
+    // ---------- 預烘烤 Web Audio 緩衝音效（零每槍 Oscillator 建立抖動） ----------
     let audioCtx = null;
+    let shootAudioBuffer = null;
+    let missAudioBuffer = null;
+
+    function buildAudioBuffers(ctx) {
+      if (!ctx || shootAudioBuffer) return;
+      try {
+        const sr = ctx.sampleRate;
+        // 射擊音：90ms 三角波由 240Hz 指數降至 55Hz，音量由 0.22 指數衰減
+        const shootLen = Math.max(1, Math.round(sr * 0.09));
+        const sb = ctx.createBuffer(1, shootLen, sr);
+        const sd = sb.getChannelData(0);
+        let phase = 0;
+        for (let i = 0; i < shootLen; i++) {
+          const t = i / sr;
+          const p = Math.min(1, t / 0.08);
+          const freq = 240 * Math.pow(55 / 240, p);
+          phase += freq / sr;
+          const frac = phase - Math.floor(phase);
+          const tri = frac < 0.25 ? frac * 4 : (frac < 0.75 ? 2 - frac * 4 : frac * 4 - 4);
+          const env = 0.22 * Math.pow(0.001 / 0.22, Math.min(1, t / 0.09));
+          sd[i] = tri * env;
+        }
+        shootAudioBuffer = sb;
+
+        // 失誤音：160ms 鋸齒波由 150Hz 線性降至 95Hz，音量由 0.14 指數衰減
+        const missLen = Math.max(1, Math.round(sr * 0.16));
+        const mb = ctx.createBuffer(1, missLen, sr);
+        const md = mb.getChannelData(0);
+        let mPhase = 0;
+        for (let i = 0; i < missLen; i++) {
+          const t = i / sr;
+          const p = Math.min(1, t / 0.14);
+          const freq = 150 + (95 - 150) * p;
+          mPhase += freq / sr;
+          const frac = mPhase - Math.floor(mPhase);
+          const saw = frac * 2 - 1;
+          const env = 0.14 * Math.pow(0.001 / 0.14, Math.min(1, t / 0.16));
+          md[i] = saw * env;
+        }
+        missAudioBuffer = mb;
+      } catch {
+        // 忽略緩衝建立失敗
+      }
+    }
+
     function getAudioCtx() {
       try {
         if (!audioCtx) {
           const AC = window.AudioContext || window.webkitAudioContext;
-          if (AC) audioCtx = new AC();
+          if (AC) {
+            audioCtx = new AC();
+            buildAudioBuffers(audioCtx);
+          }
         }
         if (audioCtx && audioCtx.state === "suspended") {
           audioCtx.resume().catch(() => {});
@@ -966,7 +1032,22 @@
       return audioCtx;
     }
 
+    function playBufferSound(buffer) {
+      const ctx = getAudioCtx();
+      if (!ctx || !buffer) return false;
+      try {
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        src.connect(ctx.destination);
+        src.start();
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
     function playShootSound() {
+      if (playBufferSound(shootAudioBuffer)) return;
       const ctx = getAudioCtx();
       if (!ctx) return;
       const now = ctx.currentTime;
@@ -984,6 +1065,7 @@
     }
 
     function playMissSound() {
+      if (playBufferSound(missAudioBuffer)) return;
       const ctx = getAudioCtx();
       if (!ctx) return;
       const now = ctx.currentTime;
@@ -1001,7 +1083,11 @@
     }
 
     // ---------- 遊戲狀態與常數 ----------
-    const VISIBLE_ROWS = 6;
+    const POOL_SIZE = 14;
+    const IDLE_REBASE_THRESHOLD = 40;
+    const HARD_REBASE_THRESHOLD = 240;
+    const TRACK_TRANSITION = "transform 0.08s ease-out";
+
     const BEST_KEY = "shoot_zombie_endless_best";
     const MAX_CPS_KEY = "shoot_zombie_max_cps";
     const MODE_KEY = "shoot_zombie_mode";
@@ -1038,12 +1124,13 @@
     let historyMaxCpsDirty = false;
     let queue = [];
     let spawnedCount = 0;
+    let trackBaseId = 0;
     let missLock = false;
     let missLockTimerId = null;
+    let jumpingZombieEl = null;
     let missCount = 0;
     let totalMissWastedSec = 0;
     let practiceMissWastedSec = 0;
-    let estScore = 0;
     let combo = 0;
     let lastHitMs = 0;
     let lastHitLane = null;
@@ -1061,34 +1148,36 @@
     let renderedLaneCount = 3;
     let demoTimerId = null;
 
-    // ---------- 平滑捲動與精靈圖快取狀態（快取遊戲區尺寸避免每幀重排） ----------
-    const CANVAS_PAD_X = 24;
-    const CANVAS_PAD_TOP = 150;
-    const CANVAS_PAD_BOTTOM = 12;
-    const SPRITE_BAKE_W = 414; // 主母版解析度（對應 viewBox 138 × 3）
-    const SPRITE_BAKE_H = 468; // 主母版解析度（對應 viewBox 156 × 3）
+    // ---------- 幾何快取與 PNG 貼圖快取 ----------
     const zombieSpriteCache = new Map();
-    const sizedSpriteCache = new Map();
-    let sizedSpriteKeyTag = "";
-    let sizedBakeTimerId = null;
     let cachedPlayfieldW = 380;
     let cachedPlayfieldH = 500;
-    let canvasNeedsRedraw = true;
-    let visualIndex = 0;
-    let renderRafId = null;
-    let lastRenderMs = 0;
-    let canvasCssW = 0;
-    let canvasCssH = 0;
-    let canvasLayerW = 0;
-    let canvasLayerH = 0;
-    let canvasDpr = 1;
-    let missJumpAnim = {
-      active: false,
-      startMs: 0,
-      durationMs: 500,
-      ampPx: 42,
-      peakScale: 1.06
-    };
+    let cachedZombieSize = 140;
+    let cachedStepPx = 95;
+    let cachedImgBoxW = 172;
+    let cachedImgBoxH = 195;
+    let cachedImgFootOffset = 10;
+    let spriteTargetW = 0;
+    let spriteTargetH = 0;
+    let spriteTargetTag = "";
+    let pngBakeTimerId = null;
+    let demoNextShotMs = 0;
+    let hitTimestamps = [];
+    let cpsBuckets = new Array(TIMED_SECONDS).fill(0);
+    let missBuckets = new Array(TIMED_SECONDS).fill(0);
+    let practiceBuckets = [];
+    let practiceMissBuckets = [];
+    let missSnapshots = [];
+    let practiceMissSnapshots = [];
+    let activeMissSnapshots = [];
+    let selectedMissSec = null;
+    let timeRemaining = TIMED_SECONDS;
+    let practiceElapsed = 0;
+    let lastTickMs = performance.now();
+    let countdownTimerId = null;
+    let activeChartState = null;
+
+    // ---------- HUD 文字寫入快取 ----------
     let lastTopDisplayText = "";
     let lastScoreDisplayText = "";
     let lastCpsText = "";
@@ -1106,29 +1195,11 @@
       previewText: "",
       previewHidden: null
     };
-    let demoNextShotMs = 0;
-    let hitTimestamps = [];
-    let cpsBuckets = new Array(TIMED_SECONDS).fill(0);
-    let missBuckets = new Array(TIMED_SECONDS).fill(0);
-    let practiceBuckets = [];
-    let practiceMissBuckets = [];
-    let missSnapshots = [];
-    let practiceMissSnapshots = [];
-    let activeMissSnapshots = [];
-    let selectedMissSec = null;
-    let timeRemaining = TIMED_SECONDS;
-    let practiceElapsed = 0;
-    let lastTickMs = performance.now();
-    let countdownTimerId = null;
-    let activeChartState = null;
 
     // ---------- DOM 節點 ----------
     const shellEl = document.getElementById("game-shell");
     const playfieldEl = document.getElementById("playfield");
-    const zombieLayerEl = document.getElementById("zombie-layer");
-    const zombieCanvasEl = document.getElementById("zombie-canvas");
-    const zombieCanvasCtx = zombieCanvasEl ? zombieCanvasEl.getContext("2d") : null;
-    const zombieDomFallbackEl = document.getElementById("zombie-dom-fallback");
+    const zombieTrackEl = document.getElementById("zombie-track");
     const fxLayerEl = document.getElementById("fx-layer");
     const scoreEl = document.getElementById("score-display");
     const timerEl = document.getElementById("timer-display");
@@ -1713,7 +1784,8 @@
 
     function createShootButtonSVG() {
       return `
-        <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-[0_6px_8px_rgba(0,0,0,0.65)]">
+        <svg viewBox="0 0 120 124" class="w-full h-full">
+          <circle cx="60" cy="65" r="52" fill="rgba(0,0,0,0.45)"/>
           <circle cx="60" cy="60" r="52" fill="rgba(18,8,24,0.86)" stroke="#000" stroke-width="6"/>
           <circle cx="60" cy="60" r="46" fill="none" stroke="#e865ff" stroke-width="6"/>
           <circle cx="60" cy="60" r="39" fill="none" stroke="#9d17b5" stroke-width="2"/>
@@ -1989,8 +2061,8 @@
       if (zombieScale3Label) zombieScale3Label.textContent = String(zombieScalePct3);
       safeSetStorage(ZOMBIE_SCALE_3_KEY, zombieScalePct3);
       if (shouldRender && getLaneCount() === 3 && queue.length > 0) {
-        renderQueue(false);
-        scheduleSizedSpriteBake(120);
+        layoutZombieTrack();
+        schedulePngBake(180);
       }
     }
 
@@ -2000,8 +2072,8 @@
       if (zombieScale4Label) zombieScale4Label.textContent = String(zombieScalePct4);
       safeSetStorage(ZOMBIE_SCALE_4_KEY, zombieScalePct4);
       if (shouldRender && getLaneCount() === 4 && queue.length > 0) {
-        renderQueue(false);
-        scheduleSizedSpriteBake(120);
+        layoutZombieTrack();
+        schedulePngBake(180);
       }
     }
 
@@ -2085,181 +2157,120 @@
       updateLiveCoach();
     }
 
-    // ---------- 預烘烤殭屍精靈圖＋1:1 實際尺寸快取（消除每幀縮放模糊與運算負載） ----------
+    // ---------- 預烘烤 PNG 貼圖快取（讓 GPU 直接貼圖、零 SVG 重複解析） ----------
     function getSpriteKey(palette, hasPumpkinHat, isBigHead) {
       return `${palette.skin}|${hasPumpkinHat ? 1 : 0}|${isBigHead ? 1 : 0}`;
     }
 
     function buildSpriteSvgDataUrl(palette, opts) {
       const raw = createZombieSVG(palette, opts).trim();
-      // 保留外擴邊距，避免南瓜帽與大頭耳朵被裁切
       const padded = raw.replace(
         /^<svg[^>]*>/i,
-        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14 -16 138 156" width="${SPRITE_BAKE_W}" height="${SPRITE_BAKE_H}" overflow="visible">`
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14 -16 138 156" width="276" height="312">`
       );
       return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(padded)}`;
     }
 
-    function getTargetSpritePixelSize() {
-      const size = getZombieSize();
-      const unitPx = (size * 1.18) / 132;
-      const w = Math.max(32, Math.round(138 * unitPx * canvasDpr));
-      const h = Math.max(36, Math.round(156 * unitPx * canvasDpr));
-      return { w, h };
+    function updateMountedSpritesForEntry(entry) {
+      if (!entry || !entry.src) return;
+      for (let i = 0; i < queue.length; i++) {
+        const item = queue[i];
+        const el = item && item.el;
+        if (el && el.dataset.spriteKey === entry.key && el.dataset.spriteTag !== entry.pngTag) {
+          el.dataset.spriteTag = entry.pngTag;
+          el.src = entry.src;
+        }
+      }
     }
 
-    function ensureSizedVariant(palette, hasPumpkinHat, isBigHead, targetW, targetH, tag) {
+    function bakeEntryToPng(entry, palette, hasPumpkinHat, isBigHead) {
+      if (!entry || !spriteTargetW || !spriteTargetH) return;
+      const tag = spriteTargetTag;
+      if (entry.pngTag === tag && entry.src !== entry.svgSrc) return;
+      if (entry.bakingTag === tag) return;
+      entry.bakingTag = tag;
+
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => {
+        if (entry.bakingTag !== tag || tag !== spriteTargetTag) return;
+        try {
+          const off = document.createElement("canvas");
+          off.width = spriteTargetW;
+          off.height = spriteTargetH;
+          const offCtx = off.getContext("2d");
+          if (offCtx) {
+            offCtx.imageSmoothingEnabled = true;
+            offCtx.imageSmoothingQuality = "high";
+            offCtx.drawImage(img, 0, 0, spriteTargetW, spriteTargetH);
+            const pngUrl = off.toDataURL("image/png");
+            entry.src = pngUrl;
+            entry.pngTag = tag;
+            // 保持解碼後的貼圖留在瀏覽器記憶體
+            const hot = new Image();
+            hot.src = pngUrl;
+            hot.decode?.().catch(() => {});
+            entry.preloadImg = hot;
+            updateMountedSpritesForEntry(entry);
+          }
+        } catch {
+          // 若環境限制 canvas 匯出，自動維持 svgDataUrl 貼圖正常顯示
+        } finally {
+          entry.bakingTag = "";
+        }
+      };
+      img.onerror = () => {
+        entry.bakingTag = "";
+      };
+      img.src = entry.svgSrc;
+    }
+
+    function getOrCreateSpriteEntry(palette, hasPumpkinHat, isBigHead) {
       const key = getSpriteKey(palette, hasPumpkinHat, isBigHead);
-      const master = zombieSpriteCache.get(key);
-      if (!master || !master.ready || !master.source) return;
-      if (sizedSpriteKeyTag !== tag) return;
-      if (sizedSpriteCache.has(key)) return;
-      try {
-        const off = document.createElement("canvas");
-        off.width = targetW;
-        off.height = targetH;
-        const offCtx = off.getContext("2d");
-        if (offCtx) {
-          offCtx.imageSmoothingEnabled = true;
-          offCtx.imageSmoothingQuality = "high";
-          offCtx.drawImage(master.source, 0, 0, targetW, targetH);
-          sizedSpriteCache.set(key, off);
-        }
-      } catch {
-        // 忽略離屏建立失敗，自動退回母版繪製
+      let entry = zombieSpriteCache.get(key);
+      if (!entry) {
+        const svgSrc = buildSpriteSvgDataUrl(palette, { hasPumpkinHat, isBigHead });
+        entry = { key, svgSrc, src: svgSrc, pngTag: "svg", bakingTag: "", preloadImg: null, palette, hasPumpkinHat, isBigHead };
+        zombieSpriteCache.set(key, entry);
       }
-    }
-
-    function bakeSizedSpritesNow() {
-      const target = getTargetSpritePixelSize();
-      if (!target) return;
-      const tag = `${target.w}x${target.h}`;
-      if (tag !== sizedSpriteKeyTag) {
-        sizedSpriteCache.clear();
-        sizedSpriteKeyTag = tag;
-      }
-      const includeHalloween = isHalloweenMode();
-      ZOMBIE_PALETTES.forEach((palette) => {
-        ensureSizedVariant(palette, false, false, target.w, target.h, tag);
-        if (includeHalloween) {
-          ensureSizedVariant(palette, true, false, target.w, target.h, tag);
-          ensureSizedVariant(palette, false, true, target.w, target.h, tag);
-        }
-      });
-    }
-
-    function scheduleSizedSpriteBake(delayMs = 0) {
-      if (sizedBakeTimerId) {
-        clearTimeout(sizedBakeTimerId);
-        sizedBakeTimerId = null;
-      }
-      if (delayMs <= 0) {
-        bakeSizedSpritesNow();
-        return;
-      }
-      sizedBakeTimerId = setTimeout(() => {
-        sizedBakeTimerId = null;
-        bakeSizedSpritesNow();
-        canvasNeedsRedraw = true;
-        if (state === "paused" && queue.length > 0) {
-          drawZombieFrame(performance.now());
-        }
-      }, delayMs);
-    }
-
-    function getOrCreateZombieSprite(palette, hasPumpkinHat, isBigHead) {
-      const key = getSpriteKey(palette, hasPumpkinHat, isBigHead);
-      const existing = zombieSpriteCache.get(key);
-      if (existing) return existing;
-
-      const entry = { key, source: null, ready: false, failed: false };
-      zombieSpriteCache.set(key, entry);
-
-      try {
-        const img = new Image();
-        img.decoding = "async";
-        img.onload = () => {
-          // 預繪製到離屏 Canvas，提升 iOS Safari / Android 每幀 drawImage 效能
-          try {
-            const off = document.createElement("canvas");
-            off.width = SPRITE_BAKE_W;
-            off.height = SPRITE_BAKE_H;
-            const offCtx = off.getContext("2d");
-            if (offCtx) {
-              offCtx.drawImage(img, 0, 0, SPRITE_BAKE_W, SPRITE_BAKE_H);
-              entry.source = off;
-            } else {
-              entry.source = img;
-            }
-          } catch {
-            entry.source = img;
-          }
-          entry.ready = true;
-          const target = getTargetSpritePixelSize();
-          if (target) {
-            const tag = `${target.w}x${target.h}`;
-            if (tag === sizedSpriteKeyTag) {
-              ensureSizedVariant(palette, hasPumpkinHat, isBigHead, target.w, target.h, tag);
-            }
-          }
-          canvasNeedsRedraw = true;
-          if ((state === "paused" || state === "gameover") && queue.length > 0) {
-            drawZombieFrame(performance.now());
-          }
-        };
-        img.onerror = () => {
-          entry.failed = true;
-          canvasNeedsRedraw = true;
-        };
-        img.src = buildSpriteSvgDataUrl(palette, { hasPumpkinHat, isBigHead });
-      } catch {
-        entry.failed = true;
+      if (spriteTargetTag && entry.pngTag !== spriteTargetTag && entry.bakingTag !== spriteTargetTag) {
+        bakeEntryToPng(entry, palette, hasPumpkinHat, isBigHead);
       }
       return entry;
     }
 
     function prewarmZombieSprites(includeHalloween = false) {
       ZOMBIE_PALETTES.forEach((palette) => {
-        getOrCreateZombieSprite(palette, false, false);
+        getOrCreateSpriteEntry(palette, false, false);
         if (includeHalloween) {
-          getOrCreateZombieSprite(palette, true, false);
-          getOrCreateZombieSprite(palette, false, true);
+          getOrCreateSpriteEntry(palette, true, false);
+          getOrCreateSpriteEntry(palette, false, true);
         }
       });
-      bakeSizedSpritesNow();
     }
 
-    // ---------- 殭屍隊列與渲染 ----------
-    function randomLane() {
-      return Math.floor(Math.random() * getLaneCount());
+    function schedulePngBake(delayMs = 180) {
+      if (pngBakeTimerId) {
+        clearTimeout(pngBakeTimerId);
+        pngBakeTimerId = null;
+      }
+      pngBakeTimerId = setTimeout(() => {
+        pngBakeTimerId = null;
+        prewarmZombieSprites(isHalloweenMode());
+      }, delayMs);
     }
 
-    function createZombieItem() {
-      const stageIdx = Math.floor(spawnedCount / Math.max(1, getActiveColorStep()));
-      const palette = ZOMBIE_PALETTES[stageIdx % ZOMBIE_PALETTES.length];
-      const isHalloween = isHalloweenMode();
-      // 萬聖節模式：前 5 段配色（藍、紅、紫、綠、金黃）戴橘色南瓜帽，過了金色後變成無南瓜帽的大頭殭屍
-      const hasPumpkinHat = isHalloween && stageIdx < ZOMBIE_PALETTES.length;
-      const isBigHead = isHalloween && stageIdx >= ZOMBIE_PALETTES.length;
-      const id = spawnedCount;
-      spawnedCount += 1;
-      return { id, lane: randomLane(), palette, hasPumpkinHat, isBigHead };
-    }
-
-    function initQueue() {
-      queue = [];
-      spawnedCount = 0;
-      visualIndex = 0;
-      missJumpAnim.active = false;
-      if (zombieDomFallbackEl) zombieDomFallbackEl.innerHTML = "";
-      // 四行模式間距較窄，預留 14 隻緩衝避免畫面上緣出現空檔
-      const bufferCount = Math.max(VISIBLE_ROWS + 6, 14);
-      for (let i = 0; i < bufferCount; i++) {
-        queue.push(createZombieItem());
+    function applySpriteToImg(el, item) {
+      if (!el || !item) return;
+      const entry = getOrCreateSpriteEntry(item.palette, item.hasPumpkinHat, item.isBigHead);
+      if (el.dataset.spriteKey !== entry.key || el.dataset.spriteTag !== entry.pngTag) {
+        el.dataset.spriteKey = entry.key;
+        el.dataset.spriteTag = entry.pngTag;
+        el.src = entry.src;
       }
     }
 
-    // 僅在初始化、視窗縮放、ResizeObserver 呼叫（不在渲染迴圈內讀取 DOM 避免強制重排）
+    // ---------- 幾何測量與單層 GPU 軌道定位 ----------
     function measurePlayfield() {
       if (!playfieldEl) return false;
       const w = playfieldEl.clientWidth || cachedPlayfieldW || 380;
@@ -2270,229 +2281,149 @@
       return changed;
     }
 
-    function getZombieSize() {
+    function updateZombieMetrics() {
       const lanes = getLaneCount();
       const maxByWidth = cachedPlayfieldW / (lanes === 4 ? 2.68 : 2.0);
       const maxByHeight = cachedPlayfieldH / 2.8;
       const minBase = lanes === 4 ? 92 : 122;
       const base = Math.max(minBase, Math.min(192, Math.min(maxByWidth, maxByHeight)));
-      return Math.round(base * (getZombieScalePct(lanes) / 100));
-    }
-
-    function getRowBottomPx(rowIndex, size = getZombieSize()) {
-      const step = Math.round(size * 0.68);
-      return 4 + rowIndex * step;
-    }
-
-    function syncZombieCanvasSize(force = false) {
-      if (!zombieCanvasEl || !playfieldEl) return false;
-      if (force || canvasCssW === 0) {
-        measurePlayfield();
-      }
-      const w = cachedPlayfieldW;
-      const h = cachedPlayfieldH;
-      // 上限鎖在 2x DPR：在 3x 手機上維持 Retina 清晰度，同時減少超過一半像素填滿運算
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const cw = w + CANVAS_PAD_X * 2;
-      const ch = h + CANVAS_PAD_TOP + CANVAS_PAD_BOTTOM;
-      if (!force && cw === canvasCssW && ch === canvasCssH && dpr === canvasDpr) {
-        return false;
-      }
-      canvasLayerW = w;
-      canvasLayerH = h;
-      canvasCssW = cw;
-      canvasCssH = ch;
-      canvasDpr = dpr;
-      zombieCanvasEl.style.width = `${cw}px`;
-      zombieCanvasEl.style.height = `${ch}px`;
-      zombieCanvasEl.width = Math.round(cw * dpr);
-      zombieCanvasEl.height = Math.round(ch * dpr);
-      scheduleSizedSpriteBake(0);
-      return true;
-    }
-
-    // 備援 DOM 繪製（僅在精靈圖尚未解碼完成或載入失敗時啟用）
-    function renderDomFallback(visibleCount, size, jumpOffsetPx, jumpScale) {
-      if (!zombieDomFallbackEl) return;
-      const lanes = getLaneCount();
-      const laneCenters = getLaneCenters(lanes);
-      const step = Math.round(size * 0.68);
-      const html = [];
-      for (let i = visibleCount - 1; i >= 0; i--) {
-        const item = queue[i];
-        if (!item) continue;
-        const row = item.id - visualIndex;
-        const bottomPx = 4 + row * step + (i === 0 ? jumpOffsetPx : 0);
-        const scale = i === 0 ? jumpScale : 1;
-        html.push(
-          `<div style="position:absolute;left:${laneCenters[item.lane] || laneCenters[0]};bottom:0;width:${size}px;height:${(size * 1.18).toFixed(1)}px;transform:translate3d(-50%,${(-bottomPx).toFixed(2)}px,0) scale(${scale.toFixed(3)});">${createZombieSVG(item.palette, { hasPumpkinHat: item.hasPumpkinHat, isBigHead: item.isBigHead })}</div>`
-        );
-      }
-      zombieDomFallbackEl.innerHTML = html.join("");
-    }
-
-    function drawZombieFrame(now) {
-      if (queue.length === 0) return;
-      const lanes = getLaneCount();
-      const size = getZombieSize();
-      const step = Math.round(size * 0.68);
-
-      // 計算失誤跳動高度與峰值縮放（對齊 rAF 時間戳，避免首幀時間差）
-      let jumpOffsetPx = 0;
-      let jumpScale = 1;
-      if (missJumpAnim.active) {
-        if (missJumpAnim.startMs === 0) {
-          missJumpAnim.startMs = now;
-        }
-        const p = (now - missJumpAnim.startMs) / Math.max(1, missJumpAnim.durationMs);
-        if (p >= 1) {
-          missJumpAnim.active = false;
-        } else {
-          const wave = Math.pow(Math.sin(Math.max(0, p) * Math.PI), 0.78);
-          jumpOffsetPx = wave * missJumpAnim.ampPx;
-          jumpScale = 1 + wave * (missJumpAnim.peakScale - 1);
-        }
-      }
-
-      const pendingRows = Math.max(0, score - visualIndex);
-      const maxVisibleByHeight = Math.ceil((canvasLayerH + CANVAS_PAD_TOP) / Math.max(20, step)) + 2;
-      const drawCount = Math.min(queue.length, Math.max(VISIBLE_ROWS, maxVisibleByHeight) + Math.ceil(pendingRows));
-
-      let allReady = Boolean(zombieCanvasCtx);
-      const sprites = [];
-      for (let i = 0; i < drawCount; i++) {
-        const item = queue[i];
-        const sp = getOrCreateZombieSprite(item.palette, item.hasPumpkinHat, item.isBigHead);
-        sprites.push(sp);
-        if (!sp.ready || !sp.source) {
-          allReady = false;
-        }
-      }
-
-      if (!allReady) {
-        if (zombieCanvasCtx && canvasCssW > 0 && canvasCssH > 0) {
-          zombieCanvasCtx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
-          zombieCanvasCtx.clearRect(0, 0, canvasCssW, canvasCssH);
-        }
-        renderDomFallback(drawCount, size, jumpOffsetPx, jumpScale);
-        return;
-      }
-
-      if (zombieDomFallbackEl && zombieDomFallbackEl.firstChild) {
-        zombieDomFallbackEl.innerHTML = "";
-      }
-
-      if (!zombieCanvasCtx || canvasCssW === 0) return;
-
-      zombieCanvasCtx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
-      zombieCanvasCtx.clearRect(0, 0, canvasCssW, canvasCssH);
-
+      const size = Math.round(base * (getZombieScalePct(lanes) / 100));
       const unitPx = (size * 1.18) / 132;
-      const drawW = 138 * unitPx;
-      const drawH = 156 * unitPx;
-      const halfDrawW = drawW * 0.5;
-      const baseOriginY = CANVAS_PAD_TOP + canvasLayerH;
-      const halfSpriteH = (size * 1.18) * 0.5;
-      const footOffsetY = 148 * unitPx;
-      const useSizedTag = `${Math.max(32, Math.round(drawW * canvasDpr))}x${Math.max(36, Math.round(drawH * canvasDpr))}` === sizedSpriteKeyTag;
+      const boxW = 138 * unitPx;
+      const boxH = 156 * unitPx;
+      cachedZombieSize = size;
+      cachedStepPx = Math.round(size * 0.68);
+      cachedImgBoxW = boxW;
+      cachedImgBoxH = boxH;
+      cachedImgFootOffset = 8 * unitPx;
 
-      // 從後排畫到前排，確保前景殭屍自然疊在後方殭屍之上；並剔除完全在可視範圍外的殭屍
-      for (let i = drawCount - 1; i >= 0; i--) {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const targetW = Math.min(360, Math.max(64, Math.round(boxW * dpr)));
+      const targetH = Math.round((targetW * 156) / 138);
+      spriteTargetW = targetW;
+      spriteTargetH = targetH;
+      spriteTargetTag = `${targetW}x${targetH}`;
+    }
+
+    function getRowBottomPx(rowIndex) {
+      return 4 + rowIndex * cachedStepPx;
+    }
+
+    function positionZombieEl(el, item, laneCenters = getLaneCenters()) {
+      if (!el || !item) return;
+      const relRow = item.id - trackBaseId;
+      const bottomPx = 4 + relRow * cachedStepPx;
+      const baseY = -(bottomPx - cachedImgFootOffset);
+      el.style.left = laneCenters[item.lane] || laneCenters[0];
+      el.style.zIndex = String(10000 - relRow);
+      el.style.setProperty("--base-y", `${baseY.toFixed(2)}px`);
+      el.style.transform = `translate3d(-50%, ${baseY.toFixed(2)}px, 0)`;
+    }
+
+    function setTrackSnapY(yPx) {
+      if (!zombieTrackEl) return;
+      zombieTrackEl.style.transition = "none";
+      zombieTrackEl.style.transform = `translate3d(0, ${yPx}px, 0)`;
+      void zombieTrackEl.offsetWidth;
+      zombieTrackEl.style.transition = TRACK_TRANSITION;
+    }
+
+    function rebaseTrack() {
+      if (!zombieTrackEl || queue.length === 0) return;
+      trackBaseId = score;
+      const laneCenters = getLaneCenters();
+      for (let i = 0; i < queue.length; i++) {
+        positionZombieEl(queue[i].el, queue[i], laneCenters);
+      }
+      setTrackSnapY(0);
+    }
+
+    function layoutZombieTrack() {
+      if (!zombieTrackEl || queue.length === 0) return;
+      updateZombieMetrics();
+      trackBaseId = score;
+      const laneCenters = getLaneCenters();
+      const wStr = `${cachedImgBoxW.toFixed(2)}px`;
+      const hStr = `${cachedImgBoxH.toFixed(2)}px`;
+      for (let i = 0; i < queue.length; i++) {
         const item = queue[i];
-        const sp = sprites[i];
-        const src = (useSizedTag && sizedSpriteCache.get(sp.key)) || sp.source;
-        const row = item.id - visualIndex;
-        const bottomPx = 4 + row * step;
-        const bottomY = baseOriginY - bottomPx;
-        const topY = bottomY - footOffsetY;
+        const el = item.el;
+        if (!el) continue;
+        el.style.width = wStr;
+        el.style.height = hStr;
+        positionZombieEl(el, item, laneCenters);
+      }
+      setTrackSnapY(0);
+    }
 
-        if (!(i === 0 && missJumpAnim.active) && (topY > canvasCssH + 4 || topY + drawH < -4)) {
-          continue;
+    // ---------- 殭屍隊列與物件池管理 ----------
+    function randomLane() {
+      return Math.floor(Math.random() * getLaneCount());
+    }
+
+    function fillNextZombieData(target) {
+      const stageIdx = Math.floor(spawnedCount / Math.max(1, getActiveColorStep()));
+      const palette = ZOMBIE_PALETTES[stageIdx % ZOMBIE_PALETTES.length];
+      const isHalloween = isHalloweenMode();
+      // 萬聖節模式：前 5 段配色（藍、紅、紫、綠、金黃）戴橘色南瓜帽，過了金色後變成無南瓜帽的大頭殭屍
+      const hasPumpkinHat = isHalloween && stageIdx < ZOMBIE_PALETTES.length;
+      const isBigHead = isHalloween && stageIdx >= ZOMBIE_PALETTES.length;
+      target.id = spawnedCount;
+      target.lane = randomLane();
+      target.palette = palette;
+      target.hasPumpkinHat = hasPumpkinHat;
+      target.isBigHead = isBigHead;
+      spawnedCount += 1;
+      return target;
+    }
+
+    function createZombieImgEl() {
+      const img = document.createElement("img");
+      img.className = "zombie-node";
+      img.alt = "";
+      img.draggable = false;
+      img.decoding = "sync";
+      return img;
+    }
+
+    function initQueue() {
+      if (!zombieTrackEl) return;
+      spawnedCount = 0;
+      trackBaseId = 0;
+      updateZombieMetrics();
+
+      // 重玩時直接回收既有的 14 個 <img> 節點，零 DOM 增刪
+      if (queue.length !== POOL_SIZE) {
+        zombieTrackEl.innerHTML = "";
+        queue = [];
+        for (let i = 0; i < POOL_SIZE; i++) {
+          const el = createZombieImgEl();
+          zombieTrackEl.appendChild(el);
+          queue.push({ id: 0, lane: 0, palette: ZOMBIE_PALETTES[0], hasPumpkinHat: false, isBigHead: false, el });
         }
-
-        const laneX = CANVAS_PAD_X + ((item.lane + 0.5) / lanes) * canvasLayerW;
-        if (i === 0 && missJumpAnim.active) {
-          const centerY = bottomY - jumpOffsetPx - halfSpriteH;
-          zombieCanvasCtx.save();
-          zombieCanvasCtx.translate(laneX, centerY);
-          zombieCanvasCtx.scale(jumpScale, jumpScale);
-          zombieCanvasCtx.drawImage(src, -halfDrawW, halfSpriteH - footOffsetY, drawW, drawH);
-          zombieCanvasCtx.restore();
-        } else {
-          zombieCanvasCtx.drawImage(src, laneX - halfDrawW, topY, drawW, drawH);
-        }
-      }
-    }
-
-    function stopRenderLoop() {
-      if (renderRafId) {
-        cancelAnimationFrame(renderRafId);
-        renderRafId = null;
-      }
-      lastRenderMs = 0;
-    }
-
-    // 常駐 rAF 迴圈：遊玩時維持穩定 60Hz/120Hz 節奏，靜止時直接跳過重繪節省 GPU
-    function tickZombieRender(now) {
-      if (state !== "countdown" && state !== "playing") {
-        renderRafId = null;
-        return;
-      }
-      renderRafId = requestAnimationFrame(tickZombieRender);
-
-      const dt = lastRenderMs > 0
-        ? Math.min(0.05, Math.max(0.001, (now - lastRenderMs) / 1000))
-        : (1 / 60);
-      lastRenderMs = now;
-
-      let shouldDraw = canvasNeedsRedraw || missJumpAnim.active;
-      const gap = score - visualIndex;
-      if (gap !== 0) {
-        const extra = Math.max(0, Math.abs(gap) - 1);
-        const effectiveRate = 30 + Math.min(24, extra * 18);
-        const alpha = 1 - Math.exp(-effectiveRate * dt);
-        visualIndex += gap * alpha;
-        if (Math.abs(score - visualIndex) < 0.006) {
-          visualIndex = score;
-        }
-        shouldDraw = true;
       }
 
-      if (shouldDraw) {
-        canvasNeedsRedraw = false;
-        drawZombieFrame(now);
+      const laneCenters = getLaneCenters();
+      const wStr = `${cachedImgBoxW.toFixed(2)}px`;
+      const hStr = `${cachedImgBoxH.toFixed(2)}px`;
+      for (let i = 0; i < queue.length; i++) {
+        const item = fillNextZombieData(queue[i]);
+        item.el.classList.remove("zombie-miss-jump");
+        item.el.style.width = wStr;
+        item.el.style.height = hStr;
+        applySpriteToImg(item.el, item);
+        positionZombieEl(item.el, item, laneCenters);
       }
-    }
-
-    function startRenderLoop() {
-      if (!renderRafId && (state === "countdown" || state === "playing")) {
-        lastRenderMs = 0;
-        renderRafId = requestAnimationFrame(tickZombieRender);
-      }
-    }
-
-    function renderQueue(animate = true) {
-      if (!zombieLayerEl) return;
-      if (!animate) {
-        visualIndex = score;
-        canvasNeedsRedraw = true;
-        if (canvasCssW === 0) syncZombieCanvasSize(true);
-        drawZombieFrame(performance.now());
-        canvasNeedsRedraw = false;
-      } else {
-        canvasNeedsRedraw = true;
-        startRenderLoop();
-      }
+      setTrackSnapY(0);
     }
 
     function spawnMuzzleFX(lane) {
       if (!fxLayerEl) return;
       const laneCenters = getLaneCenters();
-      const size = getZombieSize();
       const fx = document.createElement("div");
       fx.className = "muzzle-fx";
       fx.style.left = laneCenters[lane] || laneCenters[0];
-      fx.style.bottom = `${getRowBottomPx(0, size) + size * 0.45}px`;
+      fx.style.bottom = `${getRowBottomPx(0) + cachedZombieSize * 0.45}px`;
       fxLayerEl.appendChild(fx);
       setTimeout(() => fx.remove(), 160);
     }
@@ -2515,8 +2446,11 @@
         clearTimeout(missLockTimerId);
         missLockTimerId = null;
       }
+      if (jumpingZombieEl) {
+        jumpingZombieEl.classList.remove("zombie-miss-jump");
+        jumpingZombieEl = null;
+      }
       missLock = false;
-      missJumpAnim.active = false;
     }
 
     function clearCountdown() {
@@ -2540,7 +2474,6 @@
       clearCountdown();
       state = "countdown";
       updateLiveCoach();
-      startRenderLoop();
       let count = 3;
       if (countdownNumberEl) countdownNumberEl.textContent = String(count);
       if (countdownOverlay) countdownOverlay.classList.remove("hidden");
@@ -2556,7 +2489,6 @@
           state = "playing";
           lastTickMs = performance.now();
           updateLiveCoach();
-          startRenderLoop();
         }
       }, 1000);
     }
@@ -2652,7 +2584,6 @@
     function finishTimedGame() {
       stopDemoLoop();
       clearMissLock();
-      stopRenderLoop();
       flushPendingStatsStorage();
       state = "gameover";
       updateLiveCoach();
@@ -2718,7 +2649,6 @@
       clearCountdown();
       stopDemoLoop();
       clearMissLock();
-      stopRenderLoop();
       flushPendingStatsStorage();
       if (restartUnlockTimerId) {
         clearTimeout(restartUnlockTimerId);
@@ -2734,6 +2664,7 @@
     }
 
     function selectModeAndStart(mode) {
+      getAudioCtx();
       gameMode = Object.prototype.hasOwnProperty.call(MODE_META, mode) ? mode : "timed";
       safeSetStorage(MODE_KEY, gameMode);
       if (homeOverlay) homeOverlay.classList.add("hidden");
@@ -2744,7 +2675,6 @@
       clearCountdown();
       stopDemoLoop();
       clearMissLock();
-      stopRenderLoop();
       flushPendingStatsStorage();
       if (restartUnlockTimerId) {
         clearTimeout(restartUnlockTimerId);
@@ -2767,7 +2697,6 @@
       missCount = 0;
       totalMissWastedSec = 0;
       practiceMissWastedSec = 0;
-      estScore = 0;
       combo = 0;
       lastHitMs = 0;
       lastHitLane = null;
@@ -2799,8 +2728,7 @@
       renderLaneUI(false);
       // 強制瀏覽器立刻重算遊戲區高度（避免切換三／四行後開場抓到舊高度）
       if (playfieldEl) void playfieldEl.offsetHeight;
-      syncZombieCanvasSize(true);
-      prewarmZombieSprites(isHalloweenMode());
+      measurePlayfield();
       applyJumpDuration(jumpDurationSec);
       applyHalloweenExtraJump(halloweenExtraJumpSec);
       applyColorStep(colorChangeStep);
@@ -2810,17 +2738,17 @@
       applyDemoCPS(demoCPS);
       applyTargetScore(targetScoreGoal);
       initQueue();
+      prewarmZombieSprites(isHalloweenMode());
       updateHUD();
       updateTimerDisplay();
       updateCPS();
-      renderQueue(false);
 
       // 下一幀再確認一次尺寸，確保手機瀏覽器在版面穩定後比例完全正確
       requestAnimationFrame(() => {
         if ((state === "countdown" || state === "playing") && queue.length > 0 && !missLock) {
           if (measurePlayfield()) {
-            syncZombieCanvasSize(false);
-            renderQueue(false);
+            layoutZombieTrack();
+            prewarmZombieSprites(isHalloweenMode());
           }
         }
       });
@@ -2829,7 +2757,6 @@
         beginTimedCountdown();
       } else {
         state = "playing";
-        startRenderLoop();
         if (gameMode === "demo") {
           startDemoLoop();
         }
@@ -2892,9 +2819,11 @@
 
       if (lane === targetLane) {
         playShootSound();
+        const now = performance.now();
         score += 1;
         combo += 1;
         lastHitLane = lane;
+        lastHitMs = now;
         if (gameMode !== "practice") {
           const elapsedSec = Math.min(dur - 1, Math.max(0, Math.floor(dur - timeRemaining)));
           cpsBuckets[elapsedSec] += 1;
@@ -2902,17 +2831,27 @@
           const pSec = Math.max(0, Math.floor(practiceElapsed));
           practiceBuckets[pSec] = (practiceBuckets[pSec] || 0) + 1;
         }
-        hitTimestamps.push(performance.now());
+        hitTimestamps.push(now);
         updateHUD();
-        queue.shift();
-        queue.push(createZombieItem());
-        canvasNeedsRedraw = true;
+
+        // 回收最前排節點至隊伍最上方（零 DOM 建立／銷毀）
+        const recycled = queue.shift();
+        fillNextZombieData(recycled);
+        applySpriteToImg(recycled.el, recycled);
+        positionZombieEl(recycled.el, recycled);
+        queue.push(recycled);
+
+        // 只更新外層單一 GPU 軌道 translate3d（與原版相同 0.08s ease-out 滑動曲線）
+        if (score - trackBaseId >= HARD_REBASE_THRESHOLD) {
+          rebaseTrack();
+        } else if (zombieTrackEl) {
+          zombieTrackEl.style.transform = `translate3d(0, ${(score - trackBaseId) * cachedStepPx}px, 0)`;
+        }
         updateCPS();
       } else {
         playMissSound();
         missCount += 1;
         combo = 0;
-        lastHitMs = 0;
 
         // 萬聖節南瓜帽與一般模式相同，只有過金色後的大頭殭屍才拉長跳動時間並加大上下跳動幅度
         const isBigHeadMiss = isHalloweenMode() && Boolean(frontItem.isBigHead);
@@ -2981,24 +2920,22 @@
           });
         }
 
-        if (!missLock) {
+        if (!missLock && frontItem.el) {
           missLock = true;
-          missJumpAnim = {
-            active: true,
-            startMs: 0, // 交由下一個 rAF 幀對齊時間戳，避免起跳閃爍
-            durationMs: Math.round(activeJumpSec * 1000),
-            ampPx: jumpAmpPx,
-            peakScale: jumpPeakScale
-          };
-          canvasNeedsRedraw = true;
+          jumpingZombieEl = frontItem.el;
+          jumpingZombieEl.style.setProperty("--jump-duration", `${activeJumpSec}s`);
+          jumpingZombieEl.style.setProperty("--jump-amp", `${jumpAmpPx}px`);
+          jumpingZombieEl.style.setProperty("--jump-peak-scale", String(jumpPeakScale));
+          jumpingZombieEl.classList.remove("zombie-miss-jump");
+          void jumpingZombieEl.offsetWidth;
+          jumpingZombieEl.classList.add("zombie-miss-jump");
           missLockTimerId = setTimeout(() => {
-            missJumpAnim.active = false;
+            if (jumpingZombieEl) {
+              jumpingZombieEl.classList.remove("zombie-miss-jump");
+              jumpingZombieEl = null;
+            }
             missLock = false;
             missLockTimerId = null;
-            canvasNeedsRedraw = true;
-            if (state === "paused" && queue.length > 0) {
-              drawZombieFrame(performance.now());
-            }
           }, Math.round(activeJumpSec * 1000) + 20);
         }
       }
@@ -3008,7 +2945,6 @@
       if (state === "playing") {
         state = "paused";
         stopDemoLoop();
-        stopRenderLoop();
         flushPendingStatsStorage();
         updateLiveCoach();
         viewingPracticeStats = false;
@@ -3027,7 +2963,6 @@
         lastTickMs = performance.now();
         if (pauseOverlay) pauseOverlay.classList.add("hidden");
         if (resultOverlay) resultOverlay.classList.add("hidden");
-        startRenderLoop();
         if (gameMode === "demo") {
           startDemoLoop();
         }
@@ -3193,6 +3128,7 @@
         inviteInput.value = "";
         inviteInput.blur();
         if (inviteOverlay) inviteOverlay.classList.add("hidden");
+        getAudioCtx();
         openHomeScreen();
       });
     }
@@ -3213,6 +3149,10 @@
           practiceElapsed += dt;
         }
         updateTimerDisplay();
+        // 空檔靜默歸零軌道座標，避免無限練習或高連擊累積過大 transform
+        if (!missLock && lastHitMs > 0 && now - lastHitMs > 110 && score - trackBaseId >= IDLE_REBASE_THRESHOLD) {
+          rebaseTrack();
+        }
       }
       if (state !== "locked" && state !== "home") {
         updateCPS();
@@ -3222,8 +3162,8 @@
     window.addEventListener("resize", () => {
       if (state !== "locked" && state !== "home" && queue.length > 0 && !missLock) {
         if (measurePlayfield()) {
-          syncZombieCanvasSize(false);
-          renderQueue(false);
+          layoutZombieTrack();
+          schedulePngBake(180);
         }
       }
     });
@@ -3237,11 +3177,8 @@
       const ro = new ResizeObserver(() => {
         if (state !== "locked" && state !== "home" && queue.length > 0 && !missLock) {
           if (measurePlayfield()) {
-            syncZombieCanvasSize(false);
-            canvasNeedsRedraw = true;
-            if (state === "paused" || state === "gameover") {
-              drawZombieFrame(performance.now());
-            }
+            layoutZombieTrack();
+            schedulePngBake(180);
           }
         }
       });
@@ -3252,6 +3189,7 @@
     function initApp() {
       try {
         measurePlayfield();
+        updateZombieMetrics();
         prewarmZombieSprites(false);
         renderLaneUI(true);
         applyJumpDuration(jumpDurationSec);
