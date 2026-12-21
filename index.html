@@ -85,6 +85,14 @@
       padding-top: max(12px, env(safe-area-inset-top));
     }
 
+    /* 輕量文字陰影（取代高耗能 filter: drop-shadow 與 backdrop-blur） */
+    .coach-text-shadow {
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
+    }
+    .coach-text-shadow-sm {
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
+    }
+
     /* 沒打到時的殭屍上下跳動動畫（時間與幅度由 CSS 變數控制，大頭會跳更高更久） */
     @keyframes zombieJump {
       0%   { transform: translate3d(-50%, var(--base-y, -12px), 0) scale(1.03); }
@@ -191,8 +199,8 @@
       <path d="M-10 38 Q45 12 105 46 Q155 62 215 36 Q290 12 410 42" fill="none" stroke="#0b0b0b" stroke-width="14" stroke-linecap="round"/>
     </svg>
 
-    <!-- 頂部 HUD：極簡分數 / 每秒點擊數 / 暫停 -->
-    <div class="relative z-20 flex items-start justify-between px-3 safe-top">
+    <!-- 頂部 HUD：極簡分數 / 每秒點擊數 / 暫停（獨立圖層避免與動態 Canvas 互相重繪） -->
+    <div class="relative z-20 flex items-start justify-between px-3 safe-top" style="transform:translate3d(0,0,0); contain:layout style;">
       <div class="flex flex-col gap-1">
         <!-- 分數 / 時間板（極簡黑底橘框，貼近參考圖） -->
         <div class="bg-[#1b1815]/95 border-[3px] border-[#8b5a2b] rounded-xl px-4 py-1.5 shadow-lg min-w-[92px] text-center">
@@ -228,30 +236,33 @@
 
     <!-- 殭屍隊列遊戲區（彈性高度，確保底部殭屍完整顯示不切到） -->
     <div id="playfield" class="relative w-full flex-1 min-h-0 z-10 overflow-visible" style="padding-bottom: 18px;">
-      <!-- 頂端半透明放大即時提示（預設隱藏，由設定開關控制） -->
-      <div id="live-coach-hud" class="hidden absolute top-1 left-1/2 -translate-x-1/2 z-[25] flex flex-col items-center gap-1 pointer-events-none w-[94%]">
-        <div id="live-coach-pill" class="inline-flex items-center justify-center gap-2.5 px-4 py-1.5 rounded-2xl bg-black/45 backdrop-blur-[2px] border border-white/25 shadow-lg">
-          <span id="live-pace-arrow" class="text-2xl leading-none font-black text-[#6ee787] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">● 穩住</span>
-          <span id="live-pace-delta" class="text-xs font-black text-white/90 tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">節奏剛好</span>
-          <span id="live-pattern-warn" class="hidden text-xl leading-none font-black text-[#fde047] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] pl-2 border-l border-white/30"></span>
+      <!-- 頂端半透明放大即時提示（預設隱藏，移除 backdrop-blur 避免拖慢動態 Canvas） -->
+      <div id="live-coach-hud" class="hidden absolute top-1 left-1/2 z-[25] flex flex-col items-center gap-1 pointer-events-none w-[94%]" style="transform:translate3d(-50%,0,0); contain:layout style;">
+        <div id="live-coach-pill" class="inline-flex items-center justify-center gap-2.5 px-4 py-1.5 rounded-2xl bg-black/60 border border-white/25 shadow-lg">
+          <span id="live-pace-arrow" class="text-2xl leading-none font-black text-[#6ee787] coach-text-shadow">● 穩住</span>
+          <span id="live-pace-delta" class="text-xs font-black text-white/95 tabular-nums coach-text-shadow-sm">節奏剛好</span>
+          <span id="live-pattern-warn" class="hidden text-xl leading-none font-black text-[#fde047] coach-text-shadow pl-2 border-l border-white/30"></span>
         </div>
-        <div id="live-preview-warn" class="hidden px-2.5 py-0.5 rounded-full bg-black/40 border border-white/20 text-[11px] font-black text-[#fff176]/95 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"></div>
+        <div id="live-preview-warn" class="hidden px-3 py-0.5 rounded-xl bg-black/60 border border-white/20 text-xs font-black text-[#fde047] coach-text-shadow-sm"></div>
       </div>
 
-      <!-- 動態殭屍容器 -->
-      <div id="zombie-layer" class="absolute inset-0 pointer-events-none"></div>
+      <!-- 動態殭屍容器（單一 Canvas 獨立合成圖層，搭配 1:1 尺寸快取精靈圖） -->
+      <div id="zombie-layer" class="absolute inset-0 pointer-events-none">
+        <canvas id="zombie-canvas" class="pointer-events-none" style="position:absolute; left:-24px; top:-150px; will-change:transform; transform:translate3d(0,0,0);"></canvas>
+        <div id="zombie-dom-fallback" class="absolute inset-0 pointer-events-none overflow-visible"></div>
+      </div>
       <!-- 特效容器 -->
       <div id="fx-layer" class="absolute inset-0 pointer-events-none"></div>
       <!-- 直行觸控區域（由 JS 依模式切換 3 行或 4 行） -->
-      <div id="lane-hit-layer" class="absolute inset-0 lanes-3 z-30">
+      <div id="lane-hit-layer" class="absolute inset-0 lanes-3 z-30" style="touch-action:manipulation;">
         <div class="lane-hit-zone cursor-pointer" data-lane="0" aria-label="左欄射擊區"></div>
         <div class="lane-hit-zone cursor-pointer" data-lane="1" aria-label="中欄射擊區"></div>
         <div class="lane-hit-zone cursor-pointer" data-lane="2" aria-label="右欄射擊區"></div>
       </div>
     </div>
 
-    <!-- 底部鐵柵欄與粉紫色準星 shoot 按鈕 -->
-    <div class="relative z-20 w-full shrink-0 pt-2 pb-2 px-1">
+    <!-- 底部鐵柵欄與粉紫色準星 shoot 按鈕（獨立圖層隔離 SVG 陰影重繪） -->
+    <div id="bottom-bar" class="relative z-20 w-full shrink-0 pt-2 pb-2 px-1" style="transform:translate3d(0,0,0); contain:layout style;">
       <!-- 鐵柵欄背景 SVG（一般模式） -->
       <svg id="bottom-fence-bg" class="absolute bottom-0 left-0 w-full h-24 pointer-events-none opacity-85" viewBox="0 0 400 100" preserveAspectRatio="none">
         <rect x="0" y="58" width="400" height="42" fill="#0d2618"/>
@@ -1021,8 +1032,10 @@
     let state = "locked"; // locked | home | countdown | playing | paused | gameover
     let score = 0;
     let bestScore = readSafeNum(BEST_KEY, 0, 0, 999999);
+    let bestScoreDirty = false;
     let sessionMaxCPS = 0;
     let historyMaxCPS = readSafeNum(MAX_CPS_KEY, 0, 0, 999);
+    let historyMaxCpsDirty = false;
     let queue = [];
     let spawnedCount = 0;
     let missLock = false;
@@ -1046,9 +1059,53 @@
     let liveCoachEnabled = safeGetStorage(LIVE_COACH_KEY) === "1";
     let targetScoreGoal = readSafeNum(TARGET_SCORE_KEY, 74140, 30000, 120000);
     let renderedLaneCount = 3;
-    let lastRenderedSize = 0;
-    let lastRenderedLaneCount = 3;
     let demoTimerId = null;
+
+    // ---------- 平滑捲動與精靈圖快取狀態（快取遊戲區尺寸避免每幀重排） ----------
+    const CANVAS_PAD_X = 24;
+    const CANVAS_PAD_TOP = 150;
+    const CANVAS_PAD_BOTTOM = 12;
+    const SPRITE_BAKE_W = 414; // 主母版解析度（對應 viewBox 138 × 3）
+    const SPRITE_BAKE_H = 468; // 主母版解析度（對應 viewBox 156 × 3）
+    const zombieSpriteCache = new Map();
+    const sizedSpriteCache = new Map();
+    let sizedSpriteKeyTag = "";
+    let sizedBakeTimerId = null;
+    let cachedPlayfieldW = 380;
+    let cachedPlayfieldH = 500;
+    let canvasNeedsRedraw = true;
+    let visualIndex = 0;
+    let renderRafId = null;
+    let lastRenderMs = 0;
+    let canvasCssW = 0;
+    let canvasCssH = 0;
+    let canvasLayerW = 0;
+    let canvasLayerH = 0;
+    let canvasDpr = 1;
+    let missJumpAnim = {
+      active: false,
+      startMs: 0,
+      durationMs: 500,
+      ampPx: 42,
+      peakScale: 1.06
+    };
+    let lastTopDisplayText = "";
+    let lastScoreDisplayText = "";
+    let lastCpsText = "";
+    let lastMaxCpsText = "";
+    let lastHistoryMaxCpsText = "";
+    const coachUiCache = {
+      visible: null,
+      paceText: "",
+      paceCls: "",
+      deltaText: "",
+      pillCls: "",
+      warnText: "",
+      warnCls: "",
+      warnHidden: null,
+      previewText: "",
+      previewHidden: null
+    };
     let demoNextShotMs = 0;
     let hitTimestamps = [];
     let cpsBuckets = new Array(TIMED_SECONDS).fill(0);
@@ -1069,6 +1126,9 @@
     const shellEl = document.getElementById("game-shell");
     const playfieldEl = document.getElementById("playfield");
     const zombieLayerEl = document.getElementById("zombie-layer");
+    const zombieCanvasEl = document.getElementById("zombie-canvas");
+    const zombieCanvasCtx = zombieCanvasEl ? zombieCanvasEl.getContext("2d") : null;
+    const zombieDomFallbackEl = document.getElementById("zombie-dom-fallback");
     const fxLayerEl = document.getElementById("fx-layer");
     const scoreEl = document.getElementById("score-display");
     const timerEl = document.getElementById("timer-display");
@@ -1157,6 +1217,18 @@
     const inviteInput = document.getElementById("invite-input");
     const inviteToggleVis = document.getElementById("invite-toggle-vis");
     const inviteErrorEl = document.getElementById("invite-error");
+
+    // 延後批次寫入最佳紀錄（避免遊戲中每次點擊同步寫入 localStorage 造成微卡頓）
+    function flushPendingStatsStorage() {
+      if (bestScoreDirty) {
+        bestScoreDirty = false;
+        safeSetStorage(BEST_KEY, bestScore);
+      }
+      if (historyMaxCpsDirty) {
+        historyMaxCpsDirty = false;
+        safeSetStorage(MAX_CPS_KEY, historyMaxCPS);
+      }
+    }
 
     // ---------- 模式查詢輔助函式 ----------
     function getModeMeta(mode = gameMode) {
@@ -1677,6 +1749,7 @@
       if (laneHitLayerEl) {
         laneHitLayerEl.className = `absolute inset-0 ${lanesCls} z-30`;
         laneHitLayerEl.style.gridTemplateColumns = gridTemplate;
+        laneHitLayerEl.style.touchAction = "manipulation";
         laneHitLayerEl.innerHTML = Array.from({ length: lanes }, (_, i) =>
           `<div class="lane-hit-zone cursor-pointer" data-lane="${i}" aria-label="${labels[i]}射擊區"></div>`
         ).join("");
@@ -1721,58 +1794,76 @@
       updateLiveCoach();
     }
 
+    // 快取即時提示狀態，只在文字或樣式真正變化時才寫入 DOM
     function updateLiveCoach() {
       if (!liveCoachHudEl || !livePaceArrowEl || !livePaceDeltaEl || !livePatternWarnEl) return;
-      if (!liveCoachEnabled || state !== "playing") {
-        liveCoachHudEl.classList.add("hidden");
+      const shouldShow = liveCoachEnabled && state === "playing";
+      if (!shouldShow) {
+        if (coachUiCache.visible !== false) {
+          coachUiCache.visible = false;
+          liveCoachHudEl.classList.add("hidden");
+        }
         return;
       }
 
-      liveCoachHudEl.classList.remove("hidden");
+      if (coachUiCache.visible !== true) {
+        coachUiCache.visible = true;
+        liveCoachHudEl.classList.remove("hidden");
+      }
+
       const dur = getModeDurationSec();
       const targetCps = getKillsForTargetScore(targetScoreGoal) / dur;
       const elapsed = gameMode === "practice" ? practiceElapsed : Math.max(0, dur - timeRemaining);
 
+      let paceText = "● 穩住";
+      let paceCls = "text-2xl leading-none font-black text-[#fff176] coach-text-shadow";
+      let deltaText = `目標 ${targetCps.toFixed(1)}/s`;
+      let pillCls = "inline-flex items-center justify-center gap-2.5 px-4 py-1.5 rounded-2xl bg-black/60 border border-white/25 shadow-lg";
+
       // 配速上下箭頭提示（前 0.8 秒先穩定不亂跳）
-      if (elapsed < 0.8) {
-        livePaceArrowEl.textContent = "● 穩住";
-        livePaceArrowEl.className = "text-2xl leading-none font-black text-[#fff176] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]";
-        livePaceDeltaEl.textContent = `目標 ${targetCps.toFixed(1)}/s`;
-        if (liveCoachPillEl) {
-          liveCoachPillEl.className = "inline-flex items-center justify-center gap-2.5 px-4 py-1.5 rounded-2xl bg-black/45 backdrop-blur-[2px] border border-white/25 shadow-lg";
-        }
-      } else {
+      if (elapsed >= 0.8) {
         const expectedKills = targetCps * elapsed;
         const delta = score - expectedKills;
         if (delta <= -1.2) {
-          livePaceArrowEl.textContent = "▲ 加快";
-          livePaceArrowEl.className = "text-2xl leading-none font-black text-[#ff6b6b] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]";
-          livePaceDeltaEl.textContent = `落後 ${Math.abs(delta).toFixed(1)} 隻`;
-          if (liveCoachPillEl) {
-            liveCoachPillEl.className = "inline-flex items-center justify-center gap-2.5 px-4 py-1.5 rounded-2xl bg-[#5c1111]/50 backdrop-blur-[2px] border border-[#ff6b6b]/55 shadow-lg";
-          }
+          paceText = "▲ 加快";
+          paceCls = "text-2xl leading-none font-black text-[#ff6b6b] coach-text-shadow";
+          deltaText = `落後 ${Math.abs(delta).toFixed(1)} 隻`;
+          pillCls = "inline-flex items-center justify-center gap-2.5 px-4 py-1.5 rounded-2xl bg-[#5c1111]/70 border border-[#ff6b6b]/60 shadow-lg";
         } else if (delta >= 2.0) {
-          livePaceArrowEl.textContent = "▼ 放慢";
-          livePaceArrowEl.className = "text-2xl leading-none font-black text-[#60a5fa] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]";
-          livePaceDeltaEl.textContent = `超前 +${delta.toFixed(1)} 隻`;
-          if (liveCoachPillEl) {
-            liveCoachPillEl.className = "inline-flex items-center justify-center gap-2.5 px-4 py-1.5 rounded-2xl bg-[#102e54]/50 backdrop-blur-[2px] border border-[#60a5fa]/55 shadow-lg";
-          }
+          paceText = "▼ 放慢";
+          paceCls = "text-2xl leading-none font-black text-[#60a5fa] coach-text-shadow";
+          deltaText = `超前 +${delta.toFixed(1)} 隻`;
+          pillCls = "inline-flex items-center justify-center gap-2.5 px-4 py-1.5 rounded-2xl bg-[#102e54]/70 border border-[#60a5fa]/60 shadow-lg";
         } else {
           const sign = delta >= 0 ? "+" : "";
-          livePaceArrowEl.textContent = "● 穩住";
-          livePaceArrowEl.className = "text-2xl leading-none font-black text-[#6ee787] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]";
-          livePaceDeltaEl.textContent = `${sign}${delta.toFixed(1)} 隻`;
-          if (liveCoachPillEl) {
-            liveCoachPillEl.className = "inline-flex items-center justify-center gap-2.5 px-4 py-1.5 rounded-2xl bg-[#113d20]/45 backdrop-blur-[2px] border border-[#6ee787]/45 shadow-lg";
-          }
+          paceText = "● 穩住";
+          paceCls = "text-2xl leading-none font-black text-[#6ee787] coach-text-shadow";
+          deltaText = `${sign}${delta.toFixed(1)} 隻`;
+          pillCls = "inline-flex items-center justify-center gap-2.5 px-4 py-1.5 rounded-2xl bg-[#113d20]/65 border border-[#6ee787]/55 shadow-lg";
         }
+      }
+
+      if (coachUiCache.paceText !== paceText) {
+        coachUiCache.paceText = paceText;
+        livePaceArrowEl.textContent = paceText;
+      }
+      if (coachUiCache.paceCls !== paceCls) {
+        coachUiCache.paceCls = paceCls;
+        livePaceArrowEl.className = paceCls;
+      }
+      if (coachUiCache.deltaText !== deltaText) {
+        coachUiCache.deltaText = deltaText;
+        livePaceDeltaEl.textContent = deltaText;
+      }
+      if (liveCoachPillEl && coachUiCache.pillCls !== pillCls) {
+        coachUiCache.pillCls = pillCls;
+        liveCoachPillEl.className = pillCls;
       }
 
       // 前方連點與大轉折預警
       const laneLabels = getLaneLabels();
       let warnText = "";
-      let warnCls = "text-xl leading-none font-black text-[#fde047] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] pl-2 border-l border-white/30";
+      let warnCls = "text-xl leading-none font-black text-[#fde047] coach-text-shadow pl-2 border-l border-white/30";
       if (queue.length >= 2) {
         const l0 = queue[0].lane;
         const l1 = queue[1].lane;
@@ -1783,17 +1874,22 @@
           warnText = "連點!";
         } else if (Math.abs(l0 - l1) >= 2) {
           warnText = "大轉折!";
-          warnCls = "text-xl leading-none font-black text-[#f0abfc] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] pl-2 border-l border-white/30";
+          warnCls = "text-xl leading-none font-black text-[#f0abfc] coach-text-shadow pl-2 border-l border-white/30";
         }
       }
 
-      if (warnText) {
+      const warnHidden = !warnText;
+      if (coachUiCache.warnText !== warnText) {
+        coachUiCache.warnText = warnText;
         livePatternWarnEl.textContent = warnText;
+      }
+      if (!warnHidden && coachUiCache.warnCls !== warnCls) {
+        coachUiCache.warnCls = warnCls;
         livePatternWarnEl.className = warnCls;
-        livePatternWarnEl.classList.remove("hidden");
-      } else {
-        livePatternWarnEl.textContent = "";
-        livePatternWarnEl.classList.add("hidden");
+      }
+      if (coachUiCache.warnHidden !== warnHidden) {
+        coachUiCache.warnHidden = warnHidden;
+        livePatternWarnEl.classList.toggle("hidden", warnHidden);
       }
 
       // 次一拍提前預告（若當前是相鄰換欄但下一拍要連點或大轉折）
@@ -1805,12 +1901,14 @@
           if (l1 === l2) previewText = `下拍準備：連點 (${laneLabels[l1]})`;
           else if (Math.abs(l1 - l2) >= 2) previewText = `下拍準備：大轉折 (${laneLabels[l1]}→${laneLabels[l2]})`;
         }
-        if (previewText) {
+        const previewHidden = !previewText;
+        if (coachUiCache.previewText !== previewText) {
+          coachUiCache.previewText = previewText;
           livePreviewWarnEl.textContent = previewText;
-          livePreviewWarnEl.classList.remove("hidden");
-        } else {
-          livePreviewWarnEl.textContent = "";
-          livePreviewWarnEl.classList.add("hidden");
+        }
+        if (coachUiCache.previewHidden !== previewHidden) {
+          coachUiCache.previewHidden = previewHidden;
+          livePreviewWarnEl.classList.toggle("hidden", previewHidden);
         }
       }
     }
@@ -1824,12 +1922,17 @@
 
     function updateTimerDisplay() {
       if (!timerEl || !scoreEl) return;
-      if (gameMode === "practice") {
-        scoreEl.textContent = formatPracticeTime(practiceElapsed);
-        timerEl.textContent = String(score);
-      } else {
-        scoreEl.textContent = String(Math.ceil(Math.max(0, timeRemaining)));
-        timerEl.textContent = String(score);
+      const topText = gameMode === "practice"
+        ? formatPracticeTime(practiceElapsed)
+        : String(Math.ceil(Math.max(0, timeRemaining)));
+      if (topText !== lastTopDisplayText) {
+        lastTopDisplayText = topText;
+        scoreEl.textContent = topText;
+      }
+      const sText = String(score);
+      if (sText !== lastScoreDisplayText) {
+        lastScoreDisplayText = sText;
+        timerEl.textContent = sText;
       }
     }
 
@@ -1885,7 +1988,10 @@
       if (zombieScale3Slider) zombieScale3Slider.value = String(zombieScalePct3);
       if (zombieScale3Label) zombieScale3Label.textContent = String(zombieScalePct3);
       safeSetStorage(ZOMBIE_SCALE_3_KEY, zombieScalePct3);
-      if (shouldRender && getLaneCount() === 3 && queue.length > 0) renderQueue(false);
+      if (shouldRender && getLaneCount() === 3 && queue.length > 0) {
+        renderQueue(false);
+        scheduleSizedSpriteBake(120);
+      }
     }
 
     function applyZombieScale4(pct, shouldRender = true) {
@@ -1893,7 +1999,10 @@
       if (zombieScale4Slider) zombieScale4Slider.value = String(zombieScalePct4);
       if (zombieScale4Label) zombieScale4Label.textContent = String(zombieScalePct4);
       safeSetStorage(ZOMBIE_SCALE_4_KEY, zombieScalePct4);
-      if (shouldRender && getLaneCount() === 4 && queue.length > 0) renderQueue(false);
+      if (shouldRender && getLaneCount() === 4 && queue.length > 0) {
+        renderQueue(false);
+        scheduleSizedSpriteBake(120);
+      }
     }
 
     function applyDemoCPS(cps) {
@@ -1937,10 +2046,12 @@
       scheduleNextDemoShot();
     }
 
-    // ---------- CPS 計算 ----------
+    // ---------- CPS 計算（零陣列配置＋延後寫入 localStorage） ----------
     function updateCPS() {
       const now = performance.now();
-      hitTimestamps = hitTimestamps.filter((t) => now - t <= 1000);
+      while (hitTimestamps.length > 0 && now - hitTimestamps[0] > 1000) {
+        hitTimestamps.shift();
+      }
       const currentCPS = hitTimestamps.length;
       if (currentCPS > sessionMaxCPS) {
         sessionMaxCPS = currentCPS;
@@ -1948,18 +2059,174 @@
       // 示範模式不覆蓋真實玩家的歷史最高 CPS
       if (gameMode !== "demo" && currentCPS > historyMaxCPS) {
         historyMaxCPS = currentCPS;
-        safeSetStorage(MAX_CPS_KEY, historyMaxCPS);
+        historyMaxCpsDirty = true;
       }
       if (cpsEl) {
-        cpsEl.textContent = `${currentCPS.toFixed(1)} /s`;
+        const nextCps = `${currentCPS.toFixed(1)} /s`;
+        if (nextCps !== lastCpsText) {
+          lastCpsText = nextCps;
+          cpsEl.textContent = nextCps;
+        }
       }
       if (maxCpsEl) {
-        maxCpsEl.textContent = `MAX ${sessionMaxCPS.toFixed(1)}`;
+        const nextMax = `MAX ${sessionMaxCPS.toFixed(1)}`;
+        if (nextMax !== lastMaxCpsText) {
+          lastMaxCpsText = nextMax;
+          maxCpsEl.textContent = nextMax;
+        }
       }
-      if (historyMaxCpsEl) {
-        historyMaxCpsEl.textContent = `${historyMaxCPS.toFixed(1)} /s`;
+      if (historyMaxCpsEl && pauseOverlay && !pauseOverlay.classList.contains("hidden")) {
+        const nextHist = `${historyMaxCPS.toFixed(1)} /s`;
+        if (nextHist !== lastHistoryMaxCpsText) {
+          lastHistoryMaxCpsText = nextHist;
+          historyMaxCpsEl.textContent = nextHist;
+        }
       }
       updateLiveCoach();
+    }
+
+    // ---------- 預烘烤殭屍精靈圖＋1:1 實際尺寸快取（消除每幀縮放模糊與運算負載） ----------
+    function getSpriteKey(palette, hasPumpkinHat, isBigHead) {
+      return `${palette.skin}|${hasPumpkinHat ? 1 : 0}|${isBigHead ? 1 : 0}`;
+    }
+
+    function buildSpriteSvgDataUrl(palette, opts) {
+      const raw = createZombieSVG(palette, opts).trim();
+      // 保留外擴邊距，避免南瓜帽與大頭耳朵被裁切
+      const padded = raw.replace(
+        /^<svg[^>]*>/i,
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14 -16 138 156" width="${SPRITE_BAKE_W}" height="${SPRITE_BAKE_H}" overflow="visible">`
+      );
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(padded)}`;
+    }
+
+    function getTargetSpritePixelSize() {
+      const size = getZombieSize();
+      const unitPx = (size * 1.18) / 132;
+      const w = Math.max(32, Math.round(138 * unitPx * canvasDpr));
+      const h = Math.max(36, Math.round(156 * unitPx * canvasDpr));
+      return { w, h };
+    }
+
+    function ensureSizedVariant(palette, hasPumpkinHat, isBigHead, targetW, targetH, tag) {
+      const key = getSpriteKey(palette, hasPumpkinHat, isBigHead);
+      const master = zombieSpriteCache.get(key);
+      if (!master || !master.ready || !master.source) return;
+      if (sizedSpriteKeyTag !== tag) return;
+      if (sizedSpriteCache.has(key)) return;
+      try {
+        const off = document.createElement("canvas");
+        off.width = targetW;
+        off.height = targetH;
+        const offCtx = off.getContext("2d");
+        if (offCtx) {
+          offCtx.imageSmoothingEnabled = true;
+          offCtx.imageSmoothingQuality = "high";
+          offCtx.drawImage(master.source, 0, 0, targetW, targetH);
+          sizedSpriteCache.set(key, off);
+        }
+      } catch {
+        // 忽略離屏建立失敗，自動退回母版繪製
+      }
+    }
+
+    function bakeSizedSpritesNow() {
+      const target = getTargetSpritePixelSize();
+      if (!target) return;
+      const tag = `${target.w}x${target.h}`;
+      if (tag !== sizedSpriteKeyTag) {
+        sizedSpriteCache.clear();
+        sizedSpriteKeyTag = tag;
+      }
+      const includeHalloween = isHalloweenMode();
+      ZOMBIE_PALETTES.forEach((palette) => {
+        ensureSizedVariant(palette, false, false, target.w, target.h, tag);
+        if (includeHalloween) {
+          ensureSizedVariant(palette, true, false, target.w, target.h, tag);
+          ensureSizedVariant(palette, false, true, target.w, target.h, tag);
+        }
+      });
+    }
+
+    function scheduleSizedSpriteBake(delayMs = 0) {
+      if (sizedBakeTimerId) {
+        clearTimeout(sizedBakeTimerId);
+        sizedBakeTimerId = null;
+      }
+      if (delayMs <= 0) {
+        bakeSizedSpritesNow();
+        return;
+      }
+      sizedBakeTimerId = setTimeout(() => {
+        sizedBakeTimerId = null;
+        bakeSizedSpritesNow();
+        canvasNeedsRedraw = true;
+        if (state === "paused" && queue.length > 0) {
+          drawZombieFrame(performance.now());
+        }
+      }, delayMs);
+    }
+
+    function getOrCreateZombieSprite(palette, hasPumpkinHat, isBigHead) {
+      const key = getSpriteKey(palette, hasPumpkinHat, isBigHead);
+      const existing = zombieSpriteCache.get(key);
+      if (existing) return existing;
+
+      const entry = { key, source: null, ready: false, failed: false };
+      zombieSpriteCache.set(key, entry);
+
+      try {
+        const img = new Image();
+        img.decoding = "async";
+        img.onload = () => {
+          // 預繪製到離屏 Canvas，提升 iOS Safari / Android 每幀 drawImage 效能
+          try {
+            const off = document.createElement("canvas");
+            off.width = SPRITE_BAKE_W;
+            off.height = SPRITE_BAKE_H;
+            const offCtx = off.getContext("2d");
+            if (offCtx) {
+              offCtx.drawImage(img, 0, 0, SPRITE_BAKE_W, SPRITE_BAKE_H);
+              entry.source = off;
+            } else {
+              entry.source = img;
+            }
+          } catch {
+            entry.source = img;
+          }
+          entry.ready = true;
+          const target = getTargetSpritePixelSize();
+          if (target) {
+            const tag = `${target.w}x${target.h}`;
+            if (tag === sizedSpriteKeyTag) {
+              ensureSizedVariant(palette, hasPumpkinHat, isBigHead, target.w, target.h, tag);
+            }
+          }
+          canvasNeedsRedraw = true;
+          if ((state === "paused" || state === "gameover") && queue.length > 0) {
+            drawZombieFrame(performance.now());
+          }
+        };
+        img.onerror = () => {
+          entry.failed = true;
+          canvasNeedsRedraw = true;
+        };
+        img.src = buildSpriteSvgDataUrl(palette, { hasPumpkinHat, isBigHead });
+      } catch {
+        entry.failed = true;
+      }
+      return entry;
+    }
+
+    function prewarmZombieSprites(includeHalloween = false) {
+      ZOMBIE_PALETTES.forEach((palette) => {
+        getOrCreateZombieSprite(palette, false, false);
+        if (includeHalloween) {
+          getOrCreateZombieSprite(palette, true, false);
+          getOrCreateZombieSprite(palette, false, true);
+        }
+      });
+      bakeSizedSpritesNow();
     }
 
     // ---------- 殭屍隊列與渲染 ----------
@@ -1982,18 +2249,31 @@
     function initQueue() {
       queue = [];
       spawnedCount = 0;
-      if (zombieLayerEl) zombieLayerEl.innerHTML = "";
-      for (let i = 0; i < VISIBLE_ROWS + 2; i++) {
+      visualIndex = 0;
+      missJumpAnim.active = false;
+      if (zombieDomFallbackEl) zombieDomFallbackEl.innerHTML = "";
+      // 四行模式間距較窄，預留 14 隻緩衝避免畫面上緣出現空檔
+      const bufferCount = Math.max(VISIBLE_ROWS + 6, 14);
+      for (let i = 0; i < bufferCount; i++) {
         queue.push(createZombieItem());
       }
     }
 
+    // 僅在初始化、視窗縮放、ResizeObserver 呼叫（不在渲染迴圈內讀取 DOM 避免強制重排）
+    function measurePlayfield() {
+      if (!playfieldEl) return false;
+      const w = playfieldEl.clientWidth || cachedPlayfieldW || 380;
+      const h = playfieldEl.clientHeight || cachedPlayfieldH || 500;
+      const changed = w !== cachedPlayfieldW || h !== cachedPlayfieldH;
+      cachedPlayfieldW = w;
+      cachedPlayfieldH = h;
+      return changed;
+    }
+
     function getZombieSize() {
-      const w = playfieldEl ? (playfieldEl.clientWidth || 380) : 380;
-      const h = playfieldEl ? (playfieldEl.clientHeight || 500) : 500;
       const lanes = getLaneCount();
-      const maxByWidth = w / (lanes === 4 ? 2.68 : 2.0);
-      const maxByHeight = h / 2.8;
+      const maxByWidth = cachedPlayfieldW / (lanes === 4 ? 2.68 : 2.0);
+      const maxByHeight = cachedPlayfieldH / 2.8;
       const minBase = lanes === 4 ? 92 : 122;
       const base = Math.max(minBase, Math.min(192, Math.min(maxByWidth, maxByHeight)));
       return Math.round(base * (getZombieScalePct(lanes) / 100));
@@ -2004,72 +2284,205 @@
       return 4 + rowIndex * step;
     }
 
+    function syncZombieCanvasSize(force = false) {
+      if (!zombieCanvasEl || !playfieldEl) return false;
+      if (force || canvasCssW === 0) {
+        measurePlayfield();
+      }
+      const w = cachedPlayfieldW;
+      const h = cachedPlayfieldH;
+      // 上限鎖在 2x DPR：在 3x 手機上維持 Retina 清晰度，同時減少超過一半像素填滿運算
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const cw = w + CANVAS_PAD_X * 2;
+      const ch = h + CANVAS_PAD_TOP + CANVAS_PAD_BOTTOM;
+      if (!force && cw === canvasCssW && ch === canvasCssH && dpr === canvasDpr) {
+        return false;
+      }
+      canvasLayerW = w;
+      canvasLayerH = h;
+      canvasCssW = cw;
+      canvasCssH = ch;
+      canvasDpr = dpr;
+      zombieCanvasEl.style.width = `${cw}px`;
+      zombieCanvasEl.style.height = `${ch}px`;
+      zombieCanvasEl.width = Math.round(cw * dpr);
+      zombieCanvasEl.height = Math.round(ch * dpr);
+      scheduleSizedSpriteBake(0);
+      return true;
+    }
+
+    // 備援 DOM 繪製（僅在精靈圖尚未解碼完成或載入失敗時啟用）
+    function renderDomFallback(visibleCount, size, jumpOffsetPx, jumpScale) {
+      if (!zombieDomFallbackEl) return;
+      const lanes = getLaneCount();
+      const laneCenters = getLaneCenters(lanes);
+      const step = Math.round(size * 0.68);
+      const html = [];
+      for (let i = visibleCount - 1; i >= 0; i--) {
+        const item = queue[i];
+        if (!item) continue;
+        const row = item.id - visualIndex;
+        const bottomPx = 4 + row * step + (i === 0 ? jumpOffsetPx : 0);
+        const scale = i === 0 ? jumpScale : 1;
+        html.push(
+          `<div style="position:absolute;left:${laneCenters[item.lane] || laneCenters[0]};bottom:0;width:${size}px;height:${(size * 1.18).toFixed(1)}px;transform:translate3d(-50%,${(-bottomPx).toFixed(2)}px,0) scale(${scale.toFixed(3)});">${createZombieSVG(item.palette, { hasPumpkinHat: item.hasPumpkinHat, isBigHead: item.isBigHead })}</div>`
+        );
+      }
+      zombieDomFallbackEl.innerHTML = html.join("");
+    }
+
+    function drawZombieFrame(now) {
+      if (queue.length === 0) return;
+      const lanes = getLaneCount();
+      const size = getZombieSize();
+      const step = Math.round(size * 0.68);
+
+      // 計算失誤跳動高度與峰值縮放（對齊 rAF 時間戳，避免首幀時間差）
+      let jumpOffsetPx = 0;
+      let jumpScale = 1;
+      if (missJumpAnim.active) {
+        if (missJumpAnim.startMs === 0) {
+          missJumpAnim.startMs = now;
+        }
+        const p = (now - missJumpAnim.startMs) / Math.max(1, missJumpAnim.durationMs);
+        if (p >= 1) {
+          missJumpAnim.active = false;
+        } else {
+          const wave = Math.pow(Math.sin(Math.max(0, p) * Math.PI), 0.78);
+          jumpOffsetPx = wave * missJumpAnim.ampPx;
+          jumpScale = 1 + wave * (missJumpAnim.peakScale - 1);
+        }
+      }
+
+      const pendingRows = Math.max(0, score - visualIndex);
+      const maxVisibleByHeight = Math.ceil((canvasLayerH + CANVAS_PAD_TOP) / Math.max(20, step)) + 2;
+      const drawCount = Math.min(queue.length, Math.max(VISIBLE_ROWS, maxVisibleByHeight) + Math.ceil(pendingRows));
+
+      let allReady = Boolean(zombieCanvasCtx);
+      const sprites = [];
+      for (let i = 0; i < drawCount; i++) {
+        const item = queue[i];
+        const sp = getOrCreateZombieSprite(item.palette, item.hasPumpkinHat, item.isBigHead);
+        sprites.push(sp);
+        if (!sp.ready || !sp.source) {
+          allReady = false;
+        }
+      }
+
+      if (!allReady) {
+        if (zombieCanvasCtx && canvasCssW > 0 && canvasCssH > 0) {
+          zombieCanvasCtx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
+          zombieCanvasCtx.clearRect(0, 0, canvasCssW, canvasCssH);
+        }
+        renderDomFallback(drawCount, size, jumpOffsetPx, jumpScale);
+        return;
+      }
+
+      if (zombieDomFallbackEl && zombieDomFallbackEl.firstChild) {
+        zombieDomFallbackEl.innerHTML = "";
+      }
+
+      if (!zombieCanvasCtx || canvasCssW === 0) return;
+
+      zombieCanvasCtx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
+      zombieCanvasCtx.clearRect(0, 0, canvasCssW, canvasCssH);
+
+      const unitPx = (size * 1.18) / 132;
+      const drawW = 138 * unitPx;
+      const drawH = 156 * unitPx;
+      const halfDrawW = drawW * 0.5;
+      const baseOriginY = CANVAS_PAD_TOP + canvasLayerH;
+      const halfSpriteH = (size * 1.18) * 0.5;
+      const footOffsetY = 148 * unitPx;
+      const useSizedTag = `${Math.max(32, Math.round(drawW * canvasDpr))}x${Math.max(36, Math.round(drawH * canvasDpr))}` === sizedSpriteKeyTag;
+
+      // 從後排畫到前排，確保前景殭屍自然疊在後方殭屍之上；並剔除完全在可視範圍外的殭屍
+      for (let i = drawCount - 1; i >= 0; i--) {
+        const item = queue[i];
+        const sp = sprites[i];
+        const src = (useSizedTag && sizedSpriteCache.get(sp.key)) || sp.source;
+        const row = item.id - visualIndex;
+        const bottomPx = 4 + row * step;
+        const bottomY = baseOriginY - bottomPx;
+        const topY = bottomY - footOffsetY;
+
+        if (!(i === 0 && missJumpAnim.active) && (topY > canvasCssH + 4 || topY + drawH < -4)) {
+          continue;
+        }
+
+        const laneX = CANVAS_PAD_X + ((item.lane + 0.5) / lanes) * canvasLayerW;
+        if (i === 0 && missJumpAnim.active) {
+          const centerY = bottomY - jumpOffsetPx - halfSpriteH;
+          zombieCanvasCtx.save();
+          zombieCanvasCtx.translate(laneX, centerY);
+          zombieCanvasCtx.scale(jumpScale, jumpScale);
+          zombieCanvasCtx.drawImage(src, -halfDrawW, halfSpriteH - footOffsetY, drawW, drawH);
+          zombieCanvasCtx.restore();
+        } else {
+          zombieCanvasCtx.drawImage(src, laneX - halfDrawW, topY, drawW, drawH);
+        }
+      }
+    }
+
+    function stopRenderLoop() {
+      if (renderRafId) {
+        cancelAnimationFrame(renderRafId);
+        renderRafId = null;
+      }
+      lastRenderMs = 0;
+    }
+
+    // 常駐 rAF 迴圈：遊玩時維持穩定 60Hz/120Hz 節奏，靜止時直接跳過重繪節省 GPU
+    function tickZombieRender(now) {
+      if (state !== "countdown" && state !== "playing") {
+        renderRafId = null;
+        return;
+      }
+      renderRafId = requestAnimationFrame(tickZombieRender);
+
+      const dt = lastRenderMs > 0
+        ? Math.min(0.05, Math.max(0.001, (now - lastRenderMs) / 1000))
+        : (1 / 60);
+      lastRenderMs = now;
+
+      let shouldDraw = canvasNeedsRedraw || missJumpAnim.active;
+      const gap = score - visualIndex;
+      if (gap !== 0) {
+        const extra = Math.max(0, Math.abs(gap) - 1);
+        const effectiveRate = 30 + Math.min(24, extra * 18);
+        const alpha = 1 - Math.exp(-effectiveRate * dt);
+        visualIndex += gap * alpha;
+        if (Math.abs(score - visualIndex) < 0.006) {
+          visualIndex = score;
+        }
+        shouldDraw = true;
+      }
+
+      if (shouldDraw) {
+        canvasNeedsRedraw = false;
+        drawZombieFrame(now);
+      }
+    }
+
+    function startRenderLoop() {
+      if (!renderRafId && (state === "countdown" || state === "playing")) {
+        lastRenderMs = 0;
+        renderRafId = requestAnimationFrame(tickZombieRender);
+      }
+    }
+
     function renderQueue(animate = true) {
       if (!zombieLayerEl) return;
-      const currentLanes = getLaneCount();
-      const size = getZombieSize();
-      const needsSizeSync = !animate || size !== lastRenderedSize || currentLanes !== lastRenderedLaneCount;
-      lastRenderedSize = size;
-      lastRenderedLaneCount = currentLanes;
-
-      const laneCenters = getLaneCenters(currentLanes);
-      const visibleSlice = queue.slice(0, VISIBLE_ROWS);
-      const activeIds = new Set(visibleSlice.map((item) => String(item.id)));
-
-      zombieLayerEl.querySelectorAll("[data-zombie-id]").forEach((node) => {
-        if (!activeIds.has(node.dataset.zombieId)) {
-          node.remove();
-        }
-      });
-
-      visibleSlice.forEach((item, i) => {
-        let el = zombieLayerEl.querySelector(`[data-zombie-id="${item.id}"]`);
-        const targetBottom = getRowBottomPx(i, size);
-        const startBottom = animate ? getRowBottomPx(i + 1, size) : targetBottom;
-        const targetScale = i === 0 ? 1.03 : 1;
-        const isNew = !el;
-
-        if (isNew) {
-          el = document.createElement("div");
-          el.dataset.zombieId = String(item.id);
-          el.style.position = "absolute";
-          el.style.left = laneCenters[item.lane] || laneCenters[0];
-          el.style.bottom = "0px";
-          el.style.width = `${size}px`;
-          el.style.height = `${size * 1.18}px`;
-          el.style.willChange = "transform";
-          el.style.transition = animate ? "transform 0.08s ease-out" : "none";
-          el.style.transform = `translate3d(-50%, ${-startBottom}px, 0) scale(${targetScale})`;
-          el.innerHTML = createZombieSVG(item.palette, {
-            hasPumpkinHat: item.hasPumpkinHat,
-            isBigHead: item.isBigHead
-          });
-          zombieLayerEl.appendChild(el);
-        } else {
-          if (needsSizeSync) {
-            el.style.left = laneCenters[item.lane] || laneCenters[0];
-            el.style.width = `${size}px`;
-            el.style.height = `${size * 1.18}px`;
-          }
-          el.style.transition = animate ? "transform 0.08s ease-out" : "none";
-        }
-
-        el.dataset.row = String(i);
-        el.style.zIndex = String(20 - i);
-        el.style.setProperty("--base-y", `${-targetBottom}px`);
-
-        if (isNew && animate) {
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              if (el.isConnected) {
-                el.style.transform = `translate3d(-50%, ${-targetBottom}px, 0) scale(${targetScale})`;
-              }
-            });
-          });
-        } else {
-          el.style.transform = `translate3d(-50%, ${-targetBottom}px, 0) scale(${targetScale})`;
-        }
-      });
+      if (!animate) {
+        visualIndex = score;
+        canvasNeedsRedraw = true;
+        if (canvasCssW === 0) syncZombieCanvasSize(true);
+        drawZombieFrame(performance.now());
+        canvasNeedsRedraw = false;
+      } else {
+        canvasNeedsRedraw = true;
+        startRenderLoop();
+      }
     }
 
     function spawnMuzzleFX(lane) {
@@ -2085,11 +2498,15 @@
     }
 
     function updateHUD() {
-      if (timerEl) timerEl.textContent = String(score);
+      const sText = String(score);
+      if (timerEl && sText !== lastScoreDisplayText) {
+        lastScoreDisplayText = sText;
+        timerEl.textContent = sText;
+      }
       if (score > bestScore) {
         bestScore = score;
+        bestScoreDirty = true;
         if (bestEl) bestEl.textContent = String(bestScore);
-        safeSetStorage(BEST_KEY, bestScore);
       }
     }
 
@@ -2099,6 +2516,7 @@
         missLockTimerId = null;
       }
       missLock = false;
+      missJumpAnim.active = false;
     }
 
     function clearCountdown() {
@@ -2122,6 +2540,7 @@
       clearCountdown();
       state = "countdown";
       updateLiveCoach();
+      startRenderLoop();
       let count = 3;
       if (countdownNumberEl) countdownNumberEl.textContent = String(count);
       if (countdownOverlay) countdownOverlay.classList.remove("hidden");
@@ -2137,6 +2556,7 @@
           state = "playing";
           lastTickMs = performance.now();
           updateLiveCoach();
+          startRenderLoop();
         }
       }, 1000);
     }
@@ -2232,6 +2652,8 @@
     function finishTimedGame() {
       stopDemoLoop();
       clearMissLock();
+      stopRenderLoop();
+      flushPendingStatsStorage();
       state = "gameover";
       updateLiveCoach();
       timeRemaining = 0;
@@ -2296,6 +2718,8 @@
       clearCountdown();
       stopDemoLoop();
       clearMissLock();
+      stopRenderLoop();
+      flushPendingStatsStorage();
       if (restartUnlockTimerId) {
         clearTimeout(restartUnlockTimerId);
         restartUnlockTimerId = null;
@@ -2320,6 +2744,8 @@
       clearCountdown();
       stopDemoLoop();
       clearMissLock();
+      stopRenderLoop();
+      flushPendingStatsStorage();
       if (restartUnlockTimerId) {
         clearTimeout(restartUnlockTimerId);
         restartUnlockTimerId = null;
@@ -2357,6 +2783,12 @@
       timeRemaining = dur;
       practiceElapsed = 0;
       lastTickMs = performance.now();
+      lastTopDisplayText = "";
+      lastScoreDisplayText = "";
+      lastCpsText = "";
+      lastMaxCpsText = "";
+      lastHistoryMaxCpsText = "";
+      coachUiCache.visible = null;
 
       if (homeOverlay) homeOverlay.classList.add("hidden");
       if (pauseOverlay) pauseOverlay.classList.add("hidden");
@@ -2367,7 +2799,8 @@
       renderLaneUI(false);
       // 強制瀏覽器立刻重算遊戲區高度（避免切換三／四行後開場抓到舊高度）
       if (playfieldEl) void playfieldEl.offsetHeight;
-
+      syncZombieCanvasSize(true);
+      prewarmZombieSprites(isHalloweenMode());
       applyJumpDuration(jumpDurationSec);
       applyHalloweenExtraJump(halloweenExtraJumpSec);
       applyColorStep(colorChangeStep);
@@ -2385,7 +2818,10 @@
       // 下一幀再確認一次尺寸，確保手機瀏覽器在版面穩定後比例完全正確
       requestAnimationFrame(() => {
         if ((state === "countdown" || state === "playing") && queue.length > 0 && !missLock) {
-          renderQueue(false);
+          if (measurePlayfield()) {
+            syncZombieCanvasSize(false);
+            renderQueue(false);
+          }
         }
       });
 
@@ -2393,6 +2829,7 @@
         beginTimedCountdown();
       } else {
         state = "playing";
+        startRenderLoop();
         if (gameMode === "demo") {
           startDemoLoop();
         }
@@ -2469,7 +2906,7 @@
         updateHUD();
         queue.shift();
         queue.push(createZombieItem());
-        renderQueue(true);
+        canvasNeedsRedraw = true;
         updateCPS();
       } else {
         playMissSound();
@@ -2544,19 +2981,24 @@
           });
         }
 
-        const frontZombie = zombieLayerEl ? zombieLayerEl.querySelector('[data-row="0"]') : null;
-        if (frontZombie && !missLock) {
+        if (!missLock) {
           missLock = true;
-          frontZombie.style.setProperty("--jump-duration", `${activeJumpSec}s`);
-          frontZombie.style.setProperty("--jump-amp", `${jumpAmpPx}px`);
-          frontZombie.style.setProperty("--jump-peak-scale", String(jumpPeakScale));
-          frontZombie.classList.remove("zombie-miss-jump");
-          void frontZombie.offsetWidth;
-          frontZombie.classList.add("zombie-miss-jump");
+          missJumpAnim = {
+            active: true,
+            startMs: 0, // 交由下一個 rAF 幀對齊時間戳，避免起跳閃爍
+            durationMs: Math.round(activeJumpSec * 1000),
+            ampPx: jumpAmpPx,
+            peakScale: jumpPeakScale
+          };
+          canvasNeedsRedraw = true;
           missLockTimerId = setTimeout(() => {
-            frontZombie.classList.remove("zombie-miss-jump");
+            missJumpAnim.active = false;
             missLock = false;
             missLockTimerId = null;
+            canvasNeedsRedraw = true;
+            if (state === "paused" && queue.length > 0) {
+              drawZombieFrame(performance.now());
+            }
           }, Math.round(activeJumpSec * 1000) + 20);
         }
       }
@@ -2566,13 +3008,17 @@
       if (state === "playing") {
         state = "paused";
         stopDemoLoop();
+        stopRenderLoop();
+        flushPendingStatsStorage();
         updateLiveCoach();
         viewingPracticeStats = false;
         if (pauseStatsBtn) {
           pauseStatsBtn.classList.toggle("hidden", gameMode !== "practice");
         }
         if (historyMaxCpsEl) {
-          historyMaxCpsEl.textContent = `${historyMaxCPS.toFixed(1)} /s`;
+          const hText = `${historyMaxCPS.toFixed(1)} /s`;
+          lastHistoryMaxCpsText = hText;
+          historyMaxCpsEl.textContent = hText;
         }
         if (pauseOverlay) pauseOverlay.classList.remove("hidden");
       } else if (state === "paused") {
@@ -2581,6 +3027,7 @@
         lastTickMs = performance.now();
         if (pauseOverlay) pauseOverlay.classList.add("hidden");
         if (resultOverlay) resultOverlay.classList.add("hidden");
+        startRenderLoop();
         if (gameMode === "demo") {
           startDemoLoop();
         }
@@ -2644,6 +3091,8 @@
         safeRemoveStorage(HALLOWEEN4_CURVE_HISTORY_KEY);
         safeRemoveStorage(MAX_CPS_KEY);
         historyMaxCPS = 0;
+        historyMaxCpsDirty = false;
+        lastHistoryMaxCpsText = "0.0 /s";
         if (historyMaxCpsEl) {
           historyMaxCpsEl.textContent = "0.0 /s";
         }
@@ -2772,14 +3221,28 @@
 
     window.addEventListener("resize", () => {
       if (state !== "locked" && state !== "home" && queue.length > 0 && !missLock) {
-        renderQueue(false);
+        if (measurePlayfield()) {
+          syncZombieCanvasSize(false);
+          renderQueue(false);
+        }
       }
+    });
+
+    window.addEventListener("pagehide", flushPendingStatsStorage);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) flushPendingStatsStorage();
     });
 
     if (typeof ResizeObserver !== "undefined" && playfieldEl) {
       const ro = new ResizeObserver(() => {
         if (state !== "locked" && state !== "home" && queue.length > 0 && !missLock) {
-          renderQueue(false);
+          if (measurePlayfield()) {
+            syncZombieCanvasSize(false);
+            canvasNeedsRedraw = true;
+            if (state === "paused" || state === "gameover") {
+              drawZombieFrame(performance.now());
+            }
+          }
         }
       });
       ro.observe(playfieldEl);
@@ -2788,6 +3251,8 @@
     // ---------- 啟動入口 ----------
     function initApp() {
       try {
+        measurePlayfield();
+        prewarmZombieSprites(false);
         renderLaneUI(true);
         applyJumpDuration(jumpDurationSec);
         applyHalloweenExtraJump(halloweenExtraJumpSec);
