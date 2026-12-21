@@ -85,14 +85,14 @@
       padding-top: max(12px, env(safe-area-inset-top));
     }
 
-    /* 沒打到時的殭屍上下跳動動畫（時間與幅度由 CSS 變數控制，澎大頭會跳更高更久） */
+    /* 沒打到時的殭屍上下跳動動畫（時間與幅度由 CSS 變數控制，大頭會跳更高更久） */
     @keyframes zombieJump {
       0%   { transform: translate3d(-50%, var(--base-y, -12px), 0) scale(1.03); }
       50%  { transform: translate3d(-50%, calc(var(--base-y, -12px) - var(--jump-amp, 42px)), 0) scale(var(--jump-peak-scale, 1.06)); }
       100% { transform: translate3d(-50%, var(--base-y, -12px), 0) scale(1.03); }
     }
     .zombie-miss-jump {
-      animation: zombieJump var(--jump-duration, 0.8s) cubic-bezier(0.28, 0.84, 0.42, 1) !important;
+      animation: zombieJump var(--jump-duration, 0.5s) cubic-bezier(0.28, 0.84, 0.42, 1) !important;
     }
 
     /* 畫面輕微震動 */
@@ -505,7 +505,7 @@
         <!-- 跳動時間設定 -->
         <div class="w-full flex flex-col gap-1 text-center">
           <label for="jump-duration-slider" class="text-xs font-bold text-[#fff176]">
-            跳動時間：<span id="jump-duration-label">0.80</span> 秒
+            跳動時間：<span id="jump-duration-label">0.50</span> 秒
           </label>
           <input
             id="jump-duration-slider"
@@ -513,14 +513,14 @@
             min="0.2"
             max="1.5"
             step="0.05"
-            value="0.8"
+            value="0.5"
             class="w-full accent-[#e865ff] cursor-pointer"
           />
         </div>
-        <!-- 萬聖節澎大頭額外跳動時間設定 -->
+        <!-- 萬聖節大頭額外跳動時間設定 -->
         <div id="halloween-jump-control" class="w-full flex flex-col gap-1 text-center rounded-xl px-2 py-1.5 halloween-jump-inactive">
           <label for="halloween-extra-jump-slider" class="text-[11px] font-bold text-[#fb923c] tabular-nums">
-            澎大頭額外跳動：+<span id="halloween-extra-jump-label">0.50</span> 秒（共 <span id="halloween-total-jump-label">1.30</span> 秒）
+            大頭額外跳動：+<span id="halloween-extra-jump-label">0.50</span> 秒（共 <span id="halloween-total-jump-label">1.00</span> 秒）
           </label>
           <input
             id="halloween-extra-jump-slider"
@@ -533,26 +533,42 @@
           />
           <div class="text-[10px] font-bold text-white/55">南瓜帽跳動時間與一般模式相同</div>
         </div>
-        <!-- 換色隻數設定 -->
-        <div class="w-full flex flex-col gap-1 text-center">
-          <label for="color-step-slider" class="text-xs font-bold text-[#fff176]">
-            換色隻數：<span id="color-step-label">50</span> 隻
-          </label>
-          <input
-            id="color-step-slider"
-            type="range"
-            min="10"
-            max="100"
-            step="5"
-            value="50"
-            class="w-full accent-[#e865ff] cursor-pointer"
-          />
+        <!-- 換色隻數設定（一般／萬聖節分開計算） -->
+        <div class="w-full flex flex-col gap-1.5">
+          <div id="color-step-wrap" class="w-full flex flex-col gap-1 text-center rounded-xl px-2 py-1.5 scale-control-active">
+            <label for="color-step-slider" class="text-xs font-bold text-[#fff176]">
+              一般換色隻數：<span id="color-step-label">50</span> 隻
+            </label>
+            <input
+              id="color-step-slider"
+              type="range"
+              min="10"
+              max="100"
+              step="5"
+              value="50"
+              class="w-full accent-[#e865ff] cursor-pointer"
+            />
+          </div>
+          <div id="halloween-color-step-wrap" class="w-full flex flex-col gap-1 text-center rounded-xl px-2 py-1.5 halloween-jump-inactive">
+            <label for="halloween-color-step-slider" class="text-xs font-bold text-[#fb923c]">
+              萬聖節換色隻數：<span id="halloween-color-step-label">20</span> 隻
+            </label>
+            <input
+              id="halloween-color-step-slider"
+              type="range"
+              min="10"
+              max="100"
+              step="5"
+              value="20"
+              class="w-full accent-[#f97316] cursor-pointer"
+            />
+          </div>
         </div>
         <!-- 殭屍大小設定（三行／四行分開調整） -->
         <div class="w-full flex flex-col gap-1.5">
           <div id="zombie-scale-3-wrap" class="w-full flex flex-col gap-1 text-center rounded-xl px-2 py-1.5 scale-control-active">
             <label for="zombie-scale-3-slider" class="text-xs font-bold text-[#fff176]">
-              三行殭屍大小：<span id="zombie-scale-3-label">75</span>%
+              三行殭屍大小：<span id="zombie-scale-3-label">85</span>%
             </label>
             <input
               id="zombie-scale-3-slider"
@@ -560,7 +576,7 @@
               min="60"
               max="130"
               step="5"
-              value="75"
+              value="85"
               class="w-full accent-[#e865ff] cursor-pointer"
             />
           </div>
@@ -805,6 +821,12 @@
       return Math.min(max, Math.max(min, num));
     }
 
+    function isInviteUnlocked() {
+      const saved = safeGetStorage(INVITE_UNLOCK_KEY);
+      if (!saved) return false;
+      return INVITE_CODES.includes(saved.trim().toUpperCase());
+    }
+
     // ---------- 殭屍配色：藍、紅、紫、綠、黃 ----------
     const ZOMBIE_PALETTES = [
       { skin: "#63a4ff", dark: "#1e56a0", nose: "#4f8ce6" }, // 藍
@@ -830,21 +852,21 @@
     const LANE_CENTERS_4 = ["12.5%", "37.5%", "62.5%", "87.5%"];
 
     function getCurrentPalette() {
-      const step = Math.max(1, colorChangeStep);
+      const step = Math.max(1, getActiveColorStep());
       const idx = Math.floor(score / step) % ZOMBIE_PALETTES.length;
       return ZOMBIE_PALETTES[idx];
     }
 
-    // ---------- SVG 縫線殭屍產生器（支援萬聖節橘色南瓜帽與過金色後澎大頭殭屍） ----------
+    // ---------- SVG 縫線殭屍產生器（支援萬聖節橘色南瓜帽與過金色後大頭殭屍） ----------
     function createZombieSVG(palette = getCurrentPalette(), opts = {}) {
       const hasPumpkinHat = Boolean(opts.hasPumpkinHat);
       const isBigHead = Boolean(opts.isBigHead);
-      const headScale = isBigHead ? 1.42 : 1.13;
-      const headOriginY = isBigHead ? 40 : 48;
-      const headRx = isBigHead ? 39 : 36;
-      const headRy = isBigHead ? 37 : 35;
-      const earLeftX = isBigHead ? 15 : 18;
-      const earRightX = isBigHead ? 95 : 92;
+      const headScale = isBigHead ? 1.28 : 1.13;
+      const headOriginY = isBigHead ? 43 : 48;
+      const headRx = isBigHead ? 37.5 : 36;
+      const headRy = isBigHead ? 36 : 35;
+      const earLeftX = isBigHead ? 16.5 : 18;
+      const earRightX = isBigHead ? 93.5 : 92;
 
       const pumpkinHatSvg = hasPumpkinHat
         ? `
@@ -868,7 +890,7 @@
 
       const bigHeadMarkSvg = isBigHead
         ? `
-          <!-- 澎大頭反光弧線與膨脹紋 -->
+          <!-- 大頭反光弧線與膨脹紋 -->
           <path d="M31 28 Q39 19 48 21" fill="none" stroke="rgba(255,255,255,0.38)" stroke-width="3.2" stroke-linecap="round"/>
           <path d="M77 25 L82 29 M81 24 L78 30" stroke="#0a0a0a" stroke-width="2" stroke-linecap="round" opacity="0.65"/>
         `
@@ -976,8 +998,10 @@
     const TIMED4_CURVE_HISTORY_KEY = "shoot_zombie_curve_history_4lane";
     const HALLOWEEN_CURVE_HISTORY_KEY = "shoot_zombie_curve_history_halloween";
     const HALLOWEEN4_CURVE_HISTORY_KEY = "shoot_zombie_curve_history_halloween4";
+    const JUMP_DURATION_KEY = "shoot_zombie_jump_sec_v2";
     const HALLOWEEN_EXTRA_JUMP_KEY = "shoot_zombie_halloween_extra_jump_sec";
-    const ZOMBIE_SCALE_3_KEY = "shoot_zombie_scale_pct_3";
+    const HALLOWEEN_COLOR_STEP_KEY = "shoot_zombie_halloween_color_step_v2";
+    const ZOMBIE_SCALE_3_KEY = "shoot_zombie_scale_pct_3_v3";
     const ZOMBIE_SCALE_4_KEY = "shoot_zombie_scale_pct_4";
     const LIVE_COACH_KEY = "shoot_zombie_live_coach";
     const TARGET_SCORE_KEY = "shoot_zombie_target_score";
@@ -1012,10 +1036,11 @@
     let lastHitLane = null;
     let restartUnlockTimerId = null;
     let viewingPracticeStats = false;
-    let jumpDurationSec = readSafeNum("shoot_zombie_jump_sec", 0.8, 0.2, 1.5);
+    let jumpDurationSec = readSafeNum(JUMP_DURATION_KEY, 0.5, 0.2, 1.5);
     let halloweenExtraJumpSec = readSafeNum(HALLOWEEN_EXTRA_JUMP_KEY, 0.5, 0, 2.0);
     let colorChangeStep = readSafeNum("shoot_zombie_color_step", 50, 10, 100);
-    let zombieScalePct3 = readSafeNum(ZOMBIE_SCALE_3_KEY, 75, 60, 130);
+    let halloweenColorChangeStep = readSafeNum(HALLOWEEN_COLOR_STEP_KEY, 20, 10, 100);
+    let zombieScalePct3 = readSafeNum(ZOMBIE_SCALE_3_KEY, 85, 60, 130);
     let zombieScalePct4 = readSafeNum(ZOMBIE_SCALE_4_KEY, 65, 60, 130);
     let demoCPS = readSafeNum("shoot_zombie_demo_cps", 5, 1, 15);
     let liveCoachEnabled = safeGetStorage(LIVE_COACH_KEY) === "1";
@@ -1091,8 +1116,12 @@
     const halloweenExtraJumpSlider = document.getElementById("halloween-extra-jump-slider");
     const halloweenExtraJumpLabel = document.getElementById("halloween-extra-jump-label");
     const halloweenTotalJumpLabel = document.getElementById("halloween-total-jump-label");
+    const colorStepWrapEl = document.getElementById("color-step-wrap");
     const colorStepSlider = document.getElementById("color-step-slider");
     const colorStepLabel = document.getElementById("color-step-label");
+    const halloweenColorStepWrapEl = document.getElementById("halloween-color-step-wrap");
+    const halloweenColorStepSlider = document.getElementById("halloween-color-step-slider");
+    const halloweenColorStepLabel = document.getElementById("halloween-color-step-label");
     const zombieScale3WrapEl = document.getElementById("zombie-scale-3-wrap");
     const zombieScale3Slider = document.getElementById("zombie-scale-3-slider");
     const zombieScale3Label = document.getElementById("zombie-scale-3-label");
@@ -1167,9 +1196,8 @@
       return getModeMeta(mode).curveKey;
     }
 
-    function isInviteUnlocked() {
-      const saved = (safeGetStorage(INVITE_UNLOCK_KEY) || "").trim().toUpperCase();
-      return INVITE_CODES.includes(saved);
+    function getActiveColorStep(mode = gameMode) {
+      return isHalloweenMode(mode) ? halloweenColorChangeStep : colorChangeStep;
     }
 
     // ---------- 歷史曲線讀寫 ----------
@@ -1210,14 +1238,14 @@
     // ---------- 分數換算公式（唯一基準：綠色剩 3 隻 = 74,140 分） ----------
     function calculateOriginalScore(kills) {
       if (kills <= 0) return 0;
-      const step = Math.max(1, colorChangeStep);
+      const step = Math.max(1, getActiveColorStep());
       const refKills = Math.max(1, step * 4.0 - 3);
       return Math.round(74140 * Math.pow(kills / refKills, SCORE_CURVE_EXP));
     }
 
     function getKillsForTargetScore(targetScore) {
       if (targetScore <= 0) return 0;
-      const step = Math.max(1, colorChangeStep);
+      const step = Math.max(1, getActiveColorStep());
       const refKills = Math.max(1, step * 4.0 - 3);
       return refKills * Math.pow(targetScore / 74140, 1 / SCORE_CURVE_EXP);
     }
@@ -1287,7 +1315,7 @@
 
           const prevText = snap.prevLane !== null ? `上一隻：${snapLabels[snap.prevLane]}` : "首隻失誤";
           const bigHeadBadge = snap.isBigHead && Number.isFinite(snap.jumpSec)
-            ? `<span class="px-1.5 py-0.5 rounded border text-[9px] font-black bg-[#f97316]/25 text-[#fdba74] border-[#fb923c]/55">澎大頭 ${snap.jumpSec.toFixed(2)}s</span>`
+            ? `<span class="px-1.5 py-0.5 rounded border text-[9px] font-black bg-[#f97316]/25 text-[#fdba74] border-[#fb923c]/55">大頭 ${snap.jumpSec.toFixed(2)}s</span>`
             : "";
           const typeColor =
             snap.type === "殘影失誤"
@@ -1591,6 +1619,14 @@
         halloweenJumpControlEl.classList.toggle("halloween-jump-active", isHalloween);
         halloweenJumpControlEl.classList.toggle("halloween-jump-inactive", !isHalloween);
       }
+      if (colorStepWrapEl) {
+        colorStepWrapEl.classList.toggle("scale-control-active", !isHalloween);
+        colorStepWrapEl.classList.toggle("scale-control-inactive", isHalloween);
+      }
+      if (halloweenColorStepWrapEl) {
+        halloweenColorStepWrapEl.classList.toggle("halloween-jump-active", isHalloween);
+        halloweenColorStepWrapEl.classList.toggle("halloween-jump-inactive", !isHalloween);
+      }
       if (zombieScale3WrapEl) {
         zombieScale3WrapEl.classList.toggle("scale-control-active", !isFourLanes);
         zombieScale3WrapEl.classList.toggle("scale-control-inactive", isFourLanes);
@@ -1810,7 +1846,7 @@
       jumpDurationSec = sec;
       if (jumpSlider) jumpSlider.value = String(sec);
       if (jumpLabel) jumpLabel.textContent = sec.toFixed(2);
-      safeSetStorage("shoot_zombie_jump_sec", sec);
+      safeSetStorage(JUMP_DURATION_KEY, sec);
       syncJumpDurationCSS();
     }
 
@@ -1827,6 +1863,15 @@
       if (colorStepSlider) colorStepSlider.value = String(colorChangeStep);
       if (colorStepLabel) colorStepLabel.textContent = String(colorChangeStep);
       safeSetStorage("shoot_zombie_color_step", colorChangeStep);
+      syncTargetCpsLabel();
+      updateLiveCoach();
+    }
+
+    function applyHalloweenColorStep(step) {
+      halloweenColorChangeStep = Math.min(100, Math.max(10, Math.round(step)));
+      if (halloweenColorStepSlider) halloweenColorStepSlider.value = String(halloweenColorChangeStep);
+      if (halloweenColorStepLabel) halloweenColorStepLabel.textContent = String(halloweenColorChangeStep);
+      safeSetStorage(HALLOWEEN_COLOR_STEP_KEY, halloweenColorChangeStep);
       syncTargetCpsLabel();
       updateLiveCoach();
     }
@@ -1923,10 +1968,10 @@
     }
 
     function createZombieItem() {
-      const stageIdx = Math.floor(spawnedCount / Math.max(1, colorChangeStep));
+      const stageIdx = Math.floor(spawnedCount / Math.max(1, getActiveColorStep()));
       const palette = ZOMBIE_PALETTES[stageIdx % ZOMBIE_PALETTES.length];
       const isHalloween = isHalloweenMode();
-      // 萬聖節模式：前 5 段配色（藍、紅、紫、綠、金黃）戴橘色南瓜帽，過了金色後變成無南瓜帽的澎大頭殭屍
+      // 萬聖節模式：前 5 段配色（藍、紅、紫、綠、金黃）戴橘色南瓜帽，過了金色後變成無南瓜帽的大頭殭屍
       const hasPumpkinHat = isHalloween && stageIdx < ZOMBIE_PALETTES.length;
       const isBigHead = isHalloween && stageIdx >= ZOMBIE_PALETTES.length;
       const id = spawnedCount;
@@ -2326,6 +2371,7 @@
       applyJumpDuration(jumpDurationSec);
       applyHalloweenExtraJump(halloweenExtraJumpSec);
       applyColorStep(colorChangeStep);
+      applyHalloweenColorStep(halloweenColorChangeStep);
       applyZombieScale3(zombieScalePct3, false);
       applyZombieScale4(zombieScalePct4, false);
       applyDemoCPS(demoCPS);
@@ -2431,7 +2477,7 @@
         combo = 0;
         lastHitMs = 0;
 
-        // 萬聖節南瓜帽與一般模式相同，只有過金色後的澎大頭殭屍才拉長跳動時間並加大上下跳動幅度
+        // 萬聖節南瓜帽與一般模式相同，只有過金色後的大頭殭屍才拉長跳動時間並加大上下跳動幅度
         const isBigHeadMiss = isHalloweenMode() && Boolean(frontItem.isBigHead);
         const activeJumpSec = isBigHeadMiss ? (jumpDurationSec + halloweenExtraJumpSec) : jumpDurationSec;
         const jumpAmpPx = isBigHeadMiss ? BIG_HEAD_JUMP_AMP_PX : NORMAL_JUMP_AMP_PX;
@@ -2654,6 +2700,9 @@
     if (colorStepSlider) {
       colorStepSlider.addEventListener("input", (e) => applyColorStep(Number(e.target.value)));
     }
+    if (halloweenColorStepSlider) {
+      halloweenColorStepSlider.addEventListener("input", (e) => applyHalloweenColorStep(Number(e.target.value)));
+    }
     if (zombieScale3Slider) {
       zombieScale3Slider.addEventListener("input", (e) => applyZombieScale3(Number(e.target.value)));
     }
@@ -2743,6 +2792,7 @@
         applyJumpDuration(jumpDurationSec);
         applyHalloweenExtraJump(halloweenExtraJumpSec);
         applyColorStep(colorChangeStep);
+        applyHalloweenColorStep(halloweenColorChangeStep);
         applyZombieScale3(zombieScalePct3, false);
         applyZombieScale4(zombieScalePct4, false);
         applyDemoCPS(demoCPS);
