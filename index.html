@@ -1029,6 +1029,12 @@
           </button>
         </div>
 
+        <!-- 配樂／音效開關 -->
+        <div class="w-full flex gap-2">
+          <button id="music-toggle-btn" type="button" aria-pressed="true" class="flex-1 py-2 rounded-full bg-[#1f2937] text-white font-black text-xs border-[2px] border-black shadow active:scale-95 transition">🎵 配樂：開</button>
+          <button id="sfx-toggle-btn" type="button" aria-pressed="true" class="flex-1 py-2 rounded-full bg-[#1f2937] text-white font-black text-xs border-[2px] border-black shadow active:scale-95 transition">🔊 音效：開</button>
+        </div>
+
         <!-- 綠色樹按鈕：前往 Linktree -->
         <a
           id="home-linktree-btn"
@@ -1244,28 +1250,36 @@
       `;
     }
 
-    // ---------- 預烘烤 Web Audio 緩衝音效（零每槍 Oscillator 建立抖動） ----------
+    // ---------- Web Audio：合成槍聲／失誤音＋原創循環配樂 ----------
+    // 全部即時合成，無任何版權音樂或取樣。
+    const MUSIC_ON_KEY = "shoot_zombie_music_on";
+    const SFX_ON_KEY = "shoot_zombie_sfx_on";
+    let musicOn = safeGetStorage(MUSIC_ON_KEY) !== "0";
+    let sfxOn = safeGetStorage(SFX_ON_KEY) !== "0";
     let audioCtx = null;
+    let masterGain = null, sfxGain = null, musicGain = null;
     let shootAudioBuffer = null;
     let missAudioBuffer = null;
+    let activeVoices = 0;
+    const MAX_VOICES = 4; // 連打時限制同時發聲數，長尾槍聲不糊成一團
 
     function buildAudioBuffers(ctx) {
       if (!ctx || shootAudioBuffer) return;
       try {
         const sr = ctx.sampleRate;
-        const shootLen = Math.max(1, Math.round(sr * 0.09));
+        // 遠處槍聲：音量小、尾音長——悶噪聲爆發（強低通去刺耳高頻）＋低頻餘韻，衰減拉長
+        const shootLen = Math.max(1, Math.round(sr * 0.42));
         const sb = ctx.createBuffer(1, shootLen, sr);
         const sd = sb.getChannelData(0);
-        let phase = 0;
+        let lp = 0, phase = 0;
         for (let i = 0; i < shootLen; i++) {
           const t = i / sr;
-          const p = Math.min(1, t / 0.08);
-          const freq = 240 * Math.pow(55 / 240, p);
-          phase += freq / sr;
-          const frac = phase - Math.floor(phase);
-          const tri = frac < 0.25 ? frac * 4 : (frac < 0.75 ? 2 - frac * 4 : frac * 4 - 4);
-          const env = 0.22 * Math.pow(0.001 / 0.22, Math.min(1, t / 0.09));
-          sd[i] = tri * env;
+          const noise = Math.random() * 2 - 1;
+          lp += 0.16 * (noise - lp); // 一階低通更悶，像遠處傳來
+          const noiseEnv = Math.exp(-t * 16); // 尾音拉長
+          phase += (120 * Math.exp(-t * 14) + 42) / sr;
+          const thump = Math.sin(phase * Math.PI * 2) * Math.exp(-t * 11); // 低頻餘韻
+          sd[i] = Math.max(-0.15, Math.min(0.15, lp * 0.30 * noiseEnv + thump * 0.09)); // 整體更小聲
         }
         shootAudioBuffer = sb;
 
@@ -1280,7 +1294,7 @@
           mPhase += freq / sr;
           const frac = mPhase - Math.floor(mPhase);
           const saw = frac * 2 - 1;
-          const env = 0.14 * Math.pow(0.001 / 0.14, Math.min(1, t / 0.16));
+          const env = 0.10 * Math.pow(0.001 / 0.10, Math.min(1, t / 0.16));
           md[i] = saw * env;
         }
         missAudioBuffer = mb;
@@ -1295,6 +1309,15 @@
           const AC = window.AudioContext || window.webkitAudioContext;
           if (AC) {
             audioCtx = new AC();
+            // 主輸出加壓縮器，連打疊加也不爆音失真
+            const comp = audioCtx.createDynamicsCompressor();
+            comp.threshold.value = -18; comp.ratio.value = 8;
+            comp.attack.value = 0.002; comp.release.value = 0.12;
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = 0.9;
+            masterGain.connect(comp); comp.connect(audioCtx.destination);
+            sfxGain = audioCtx.createGain(); sfxGain.gain.value = 0.8; sfxGain.connect(masterGain);
+            musicGain = audioCtx.createGain(); musicGain.gain.value = 0.55; musicGain.connect(masterGain);
             buildAudioBuffers(audioCtx);
           }
         }
@@ -1308,12 +1331,15 @@
     }
 
     function playBufferSound(buffer) {
+      if (!sfxOn || activeVoices >= MAX_VOICES) return false;
       const ctx = getAudioCtx();
       if (!ctx || !buffer) return false;
       try {
         const src = ctx.createBufferSource();
         src.buffer = buffer;
-        src.connect(ctx.destination);
+        src.connect(sfxGain || ctx.destination);
+        activeVoices += 1;
+        src.onended = () => { activeVoices = Math.max(0, activeVoices - 1); try { src.disconnect(); } catch {} };
         src.start();
         return true;
       } catch {
@@ -1321,41 +1347,138 @@
       }
     }
 
-    function playShootSound() {
-      if (playBufferSound(shootAudioBuffer)) return;
-      const ctx = getAudioCtx();
-      if (!ctx) return;
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(240, now);
-      osc.frequency.exponentialRampToValueAtTime(55, now + 0.08);
-      gain.gain.setValueAtTime(0.22, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.09);
+    function playShootSound() { playBufferSound(shootAudioBuffer); }
+    function playMissSound() { playBufferSound(missAudioBuffer); }
+
+    // ---------- 原創循環配樂（刺激版：130 BPM 鼓組＋推進低音＋緊張琶音，A 小調） ----------
+    // 全部振盪器/噪聲合成，無版權音樂。音量壓低，槍聲仍聽得清。
+    const MUSIC_BPM = 130;
+    const STEP_SEC = 60 / MUSIC_BPM / 2; // 八分音符
+    // 每小節 8 步，共 4 小節循環；0 = 休止。頻率單位 Hz。
+    // 低音每步推進（根音＋八度跳），第四小節半音爬升製造張力。
+    const BASS_LINE = [110,110,220,110, 110,110,220,196,
+                       87.31,87.31,174.61,87.31, 87.31,87.31,174.61,164.81,
+                       98,98,196,98, 98,98,196,185,
+                       82.41,82.41,164.81,82.41, 103.83,110,116.54,123.47];
+    // 緊張小調琶音：Am - F - G - E（含 G# 半音張力），切分節奏。
+    const MELODY = [440,523.25,659.25,0, 880,659.25,523.25,0,
+                    698.46,0,523.25,440, 349.23,440,523.25,0,
+                    392,493.88,587.33,0, 783.99,587.33,493.88,0,
+                    659.25,0,415.30,493.88, 659.25,830.61,987.77,0];
+    const PAD_CHORDS = [[220,261.63,329.63],[174.61,220,261.63],[196,246.94,293.66],[164.81,207.65,246.94]];
+    let musicTimer = null, musicStep = 0, nextStepTime = 0;
+
+    function scheduleTone(freq, time, dur, type, peak) {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type; osc.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, time);
+      g.gain.exponentialRampToValueAtTime(peak, time + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+      osc.connect(g); g.connect(musicGain);
+      osc.onended = () => { try { osc.disconnect(); g.disconnect(); } catch {} };
+      osc.start(time); osc.stop(time + dur + 0.05);
     }
 
-    function playMissSound() {
-      if (playBufferSound(missAudioBuffer)) return;
+    // 合成鼓組：底鼓（音高下掃）、小鼓/踩鑔（噪聲＋濾波）
+    let drumNoiseBuffer = null;
+    function getDrumNoise() {
+      if (!drumNoiseBuffer) {
+        const sr = audioCtx.sampleRate;
+        drumNoiseBuffer = audioCtx.createBuffer(1, Math.round(sr * 0.3), sr);
+        const d = drumNoiseBuffer.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      return drumNoiseBuffer;
+    }
+    function scheduleKick(time) {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(150, time);
+      osc.frequency.exponentialRampToValueAtTime(48, time + 0.11);
+      g.gain.setValueAtTime(0.16, time);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + 0.16);
+      osc.connect(g); g.connect(musicGain);
+      osc.onended = () => { try { osc.disconnect(); g.disconnect(); } catch {} };
+      osc.start(time); osc.stop(time + 0.2);
+    }
+    function scheduleNoiseHit(time, dur, filterType, freq, peak) {
+      const src = audioCtx.createBufferSource();
+      src.buffer = getDrumNoise();
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = filterType; filter.frequency.value = freq;
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(peak, time);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+      src.connect(filter); filter.connect(g); g.connect(musicGain);
+      src.onended = () => { try { src.disconnect(); filter.disconnect(); g.disconnect(); } catch {} };
+      src.start(time); src.stop(time + dur + 0.02);
+    }
+
+    function musicScheduler() {
+      if (!audioCtx) return;
+      while (nextStepTime < audioCtx.currentTime + 0.35) {
+        const step = musicStep % 32;
+        const beat = step % 8; // 小節內位置（八分音符）
+        const bass = BASS_LINE[step], mel = MELODY[step];
+        // 鼓組：底鼓四四拍（每拍）＋切分、小鼓在 2/4 拍、踩鑔每八分（反拍開鑔）
+        if (beat % 2 === 0) scheduleKick(nextStepTime);
+        if (beat === 6 && step >= 24) scheduleKick(nextStepTime); // 最後小節加切分底鼓
+        if (beat === 2 || beat === 6) scheduleNoiseHit(nextStepTime, 0.13, "bandpass", 1800, 0.075);
+        scheduleNoiseHit(nextStepTime, beat % 2 === 1 ? 0.09 : 0.035, "highpass", 7500, beat % 2 === 1 ? 0.028 : 0.016);
+        if (bass) {
+          scheduleTone(bass, nextStepTime, STEP_SEC * 0.95, "triangle", 0.070);
+          scheduleTone(bass, nextStepTime, STEP_SEC * 0.95, "sawtooth", 0.018);
+        }
+        if (mel) scheduleTone(mel, nextStepTime, STEP_SEC * 1.6, "square", 0.020);
+        if (step % 8 === 0) {
+          for (const f of PAD_CHORDS[(step / 8) | 0]) scheduleTone(f, nextStepTime, STEP_SEC * 8, "sine", 0.010);
+        }
+        nextStepTime += STEP_SEC;
+        musicStep += 1;
+      }
+    }
+
+    function startMusic() {
+      if (!musicOn || musicTimer) return;
       const ctx = getAudioCtx();
       if (!ctx) return;
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(150, now);
-      osc.frequency.linearRampToValueAtTime(95, now + 0.14);
-      gain.gain.setValueAtTime(0.14, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.16);
+      musicStep = 0;
+      nextStepTime = ctx.currentTime + 0.06;
+      musicScheduler();
+      musicTimer = setInterval(musicScheduler, 120);
     }
+
+    function stopMusic() {
+      if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+    }
+
+    function refreshAudioToggleUI() {
+      const mb = document.getElementById("music-toggle-btn");
+      const sb = document.getElementById("sfx-toggle-btn");
+      if (mb) { mb.textContent = musicOn ? "🎵 配樂：開" : "🎵 配樂：關"; mb.setAttribute("aria-pressed", String(musicOn)); mb.style.opacity = musicOn ? "1" : "0.55"; }
+      if (sb) { sb.textContent = sfxOn ? "🔊 音效：開" : "🔊 音效：關"; sb.setAttribute("aria-pressed", String(sfxOn)); sb.style.opacity = sfxOn ? "1" : "0.55"; }
+    }
+
+    // 第一次互動後才啟動（瀏覽器自動播放限制）；開關切換與偏好記憶
+    document.addEventListener("pointerdown", () => { if (musicOn) startMusic(); }, { passive: true });
+    document.addEventListener("DOMContentLoaded", () => {
+      refreshAudioToggleUI();
+      const mb = document.getElementById("music-toggle-btn");
+      const sb = document.getElementById("sfx-toggle-btn");
+      if (mb) mb.addEventListener("click", () => {
+        musicOn = !musicOn;
+        safeSetStorage(MUSIC_ON_KEY, musicOn ? "1" : "0");
+        if (musicOn) startMusic(); else stopMusic();
+        refreshAudioToggleUI();
+      });
+      if (sb) sb.addEventListener("click", () => {
+        sfxOn = !sfxOn;
+        safeSetStorage(SFX_ON_KEY, sfxOn ? "1" : "0");
+        refreshAudioToggleUI();
+      });
+    });
 
     // ---------- 遊戲狀態與常數 ----------
     const BEST_KEY = "shoot_zombie_endless_best";
@@ -2552,8 +2675,8 @@
           jumpAnim = null;
           jumpingItem = null;
         } else {
-          // 拋物線：起跳快、頂點停頓感自然、落下加速、落地速度不抖
-          const lift = 4 * p * (1 - p);
+          // 起跳立刻有感：sin 曲線取 0.75 次方，前段上升更快，總時長不變
+          const lift = Math.pow(Math.sin(Math.PI * Math.min(1, p)), 0.75);
           const scale = 1 + (jumpAnim.peakScale - 1) * Math.sin(Math.PI * p);
           if (img) {
             img.style.transform = `translate3d(0, ${(-jumpAnim.ampPx * lift).toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
@@ -3140,6 +3263,12 @@
 
       const frontItem = queue[0];
       const targetLane = frontItem.lane;
+      // 連打時邏輯隊列已前進、畫面還在滑動（offset 未歸零）：玩家看到的前排
+      // 仍是上一隻，此時重按上一隻的欄位是視覺殘影，不判錯、不觸發彈跳。
+      if (!fromDemo && !fromBuffer && lane !== targetLane && lane === lastHitLane
+          && queueAnimOffsetRows > 0.3 && performance.now() - lastHitMs < 180) {
+        return;
+      }
       const dur = getModeDurationSec();
 
       if (lane === targetLane) {
@@ -3191,6 +3320,7 @@
         startQueueAnim();
         updateCPS();
       } else {
+        const missStartMs = performance.now(); // 以按壓當下為彈跳起點，不等後續處理
         playMissSound();
         missCount += 1;
         combo = 0;
@@ -3264,12 +3394,15 @@
           missLock = true;
           jumpingItem = frontItem;
           jumpAnim = {
-            startMs: performance.now(),
+            startMs: missStartMs,
             durationMs: Math.round(activeJumpSec * 1000),
             ampPx: jumpAmpPx,
             peakScale: jumpPeakScale
           };
-          startQueueAnim();
+          // 同步先擺出起跳姿勢，不等下一個 RAF 才動（消除觸發延遲感）
+          const jumpImg = frontItem.el.firstElementChild;
+          if (jumpImg) jumpImg.style.transform = `translate3d(0, ${(-jumpAmpPx * 0.22).toFixed(2)}px, 0) scale(${(1 + (jumpPeakScale - 1) * 0.35).toFixed(4)})`;
+          if (!queueAnimRafId) { queueAnimLastMs = performance.now(); queueAnimFrame(queueAnimLastMs); }
           missLockTimerId = setTimeout(() => {
             jumpAnim = null;
             if (jumpingItem && jumpingItem.el) {
@@ -3279,14 +3412,14 @@
             jumpingItem = null;
             missLock = false;
             missLockTimerId = null;
-            if (bufferedLane !== null && state === "playing") {
+            if (bufferedLane !== null && state === "playing" && queue.length > 0 && bufferedLane === queue[0].lane) {
               const laneToFire = bufferedLane;
               bufferedLane = null;
-              handleShoot(laneToFire, false, true); // 緩衝按壓只執行一次；若又按錯只計失誤、不再連跳第二次
+              handleShoot(laneToFire, false, true); // 緩衝按壓只在仍正確時執行；已不正確就丟棄，不額外判錯
             } else {
               bufferedLane = null;
             }
-          }, Math.round(activeJumpSec * 1000));
+          }, Math.max(0, Math.round(activeJumpSec * 1000 - (performance.now() - missStartMs)))); // 自按壓起算恰好跳動時間落地解鎖
         }
       }
     }
