@@ -48,11 +48,18 @@
     /* 暗黃斑駁墓園背景（完整保留原圖色調與雲霧質感） */
     .graveyard-bg {
       background:
-        radial-gradient(ellipse at 18% 22%, rgba(145, 118, 12, 0.5) 0%, transparent 52%),
-        radial-gradient(ellipse at 82% 32%, rgba(132, 106, 10, 0.45) 0%, transparent 56%),
-        radial-gradient(ellipse at 42% 72%, rgba(105, 84, 6, 0.52) 0%, transparent 58%),
-        radial-gradient(ellipse at 70% 82%, rgba(88, 70, 5, 0.48) 0%, transparent 50%),
-        radial-gradient(ellipse at 50% 48%, #735c06 0%, #524104 60%, #2e2502 100%);
+        radial-gradient(ellipse 70% 22% at 50% 26%, rgba(196, 172, 92, 0.13) 0%, transparent 70%),
+        radial-gradient(ellipse 60% 20% at 28% 55%, rgba(180, 156, 78, 0.10) 0%, transparent 70%),
+        radial-gradient(ellipse 65% 22% at 74% 78%, rgba(168, 142, 66, 0.09) 0%, transparent 70%),
+        radial-gradient(ellipse at 15% 20%, rgba(122, 100, 18, 0.30) 0%, transparent 50%),
+        radial-gradient(ellipse at 85% 34%, rgba(110, 88, 12, 0.28) 0%, transparent 54%),
+        radial-gradient(ellipse at 40% 74%, rgba(92, 74, 8, 0.32) 0%, transparent 56%),
+        radial-gradient(ellipse 125% 95% at 50% 42%, #66550c 0%, #574706 52%, #3a3004 88%, #2c2403 100%);
+    }
+
+    /* 欄位隱約分隔線（隨 3/4 行自動對齊） */
+    .lane-hit-zone + .lane-hit-zone {
+      border-left: none;
     }
 
     /* 萬聖節模式：深紫搭暗橘的萬聖夜墓園色調 */
@@ -94,7 +101,9 @@
       text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
     }
 
-    /* 獨立 GPU 圖層殭屍節點（比照原版 0.08s ease-out 滑動，零圖片解碼抖動） */
+    /* 殭屍節點位移由 requestAnimationFrame 連續驅動（見 queueAnimOffsetRows）：
+       不用 CSS transition——連打時 transition 不斷被中斷重啟正是頓挫主因。
+       隊列位移作用在外層節點，按錯彈跳作用在內層 img，兩者互不覆寫。 */
     .zombie-node {
       position: absolute;
       bottom: 0;
@@ -104,24 +113,26 @@
       pointer-events: none;
       user-select: none;
       -webkit-user-select: none;
-      will-change: transform;
-      transition: transform 0.08s ease-out;
+      /* 不可用 contain:strict——paint containment 會裁掉彈跳時超出節點框的頭部 */
+      contain: layout style;
+      overflow: visible;
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
     }
 
-    .zombie-no-anim .zombie-node {
-      transition: none !important;
+    .zombie-node img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      -webkit-user-drag: none;
     }
 
-    /* 沒打到時的殭屍上下跳動動畫（時間與幅度由 CSS 變數控制，大頭會跳更高更久） */
-    @keyframes zombieJump {
-      0%   { transform: translate3d(-50%, var(--base-y, -4px), 0) scale(1); }
-      50%  { transform: translate3d(-50%, calc(var(--base-y, -4px) - var(--jump-amp, 42px)), 0) scale(var(--jump-peak-scale, 1.06)); }
-      100% { transform: translate3d(-50%, var(--base-y, -4px), 0) scale(1); }
-    }
-    .zombie-miss-jump {
-      animation: zombieJump var(--jump-duration, 0.5s) cubic-bezier(0.28, 0.84, 0.42, 1) !important;
+    /* 按錯彈跳由 RAF 寫入內層 img 的 transform（拋物線），與外層隊列位移分離 */
+    .zombie-node img {
+      transform-origin: 50% 100%;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
     }
 
     /* 畫面輕微震動 */
@@ -159,14 +170,17 @@
       background: transparent;
       padding: 0;
       cursor: pointer;
-      touch-action: manipulation;
+      touch-action: none;
     }
+    .lane-hit-zone { touch-action: none; }
+    /* 背景裝飾獨立圖層，分數/HUD 更新時不重繪整片漸層背景 */
+    #game-shell > svg { transform: translate3d(0,0,0); }
 
     /* 粗黑邊黃字 shoot */
     .shoot-text {
       font-family: "Arial Black", "Impact", sans-serif;
       font-weight: 900;
-      fill: #fff176;
+      fill: #ffe600;
       stroke: #000000;
       stroke-width: 6.5px;
       paint-order: stroke fill;
@@ -187,49 +201,256 @@
     .miss-dot {
       cursor: pointer;
     }
+
+    /* ===== 2026-12-25 美術打磨（不動玩法/手感） ===== */
+    body {
+      background:
+        radial-gradient(ellipse 90% 60% at 50% 30%, #2e2a12 0%, #17150a 55%, #0b0a05 100%);
+      font-family: "Arial Rounded MT Bold", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+    }
+    .graveyard-bg {
+      background:
+        radial-gradient(circle 90px at 50% 7%, rgba(255, 244, 190, 0.20) 0%, rgba(255,244,190,0.05) 55%, transparent 72%),
+        radial-gradient(ellipse 85% 16% at 50% 30%, rgba(226, 214, 160, 0.10) 0%, transparent 70%),
+        radial-gradient(ellipse 90% 15% at 42% 52%, rgba(210, 196, 140, 0.08) 0%, transparent 70%),
+        radial-gradient(ellipse 90% 16% at 60% 74%, rgba(196, 180, 120, 0.07) 0%, transparent 70%),
+        radial-gradient(ellipse 70% 22% at 50% 26%, rgba(196, 172, 92, 0.13) 0%, transparent 70%),
+        radial-gradient(ellipse 125% 95% at 50% 42%, #6b5a10 0%, #574706 52%, #382e04 88%, #261e02 100%);
+    }
+    /* 暗角＋上下霧氣：壓在殭屍之上、HUD 之下，只吃邊緣不擋視線 */
+    #game-shell::after {
+      content: "";
+      position: absolute; inset: 0; z-index: 15; pointer-events: none;
+      background:
+        linear-gradient(to bottom, rgba(20,16,2,0.35), transparent 14%, transparent 82%, rgba(8,10,4,0.45)),
+        radial-gradient(ellipse 105% 88% at 50% 46%, transparent 62%, rgba(10,8,1,0.42) 100%);
+    }
+    .zombie-node img { position: relative; z-index: 1; }
+    #zombie-layer, #fx-layer { overflow: visible; }
+
+    /* HUD */
+    #score-display {
+      font-family: "Arial Black", "Arial Rounded MT Bold", sans-serif;
+      letter-spacing: 0.5px;
+      text-shadow: 0 3px 0 rgba(0,0,0,0.85), 0 0 14px rgba(255,241,150,0.18);
+    }
+    #timer-display { letter-spacing: 1.5px; text-shadow: 0 2px 0 rgba(0,0,0,0.9); }
+    #pause-btn {
+      background: linear-gradient(180deg, #ffffff 0%, #d9d4c5 100%);
+      box-shadow: 0 4px 0 rgba(0,0,0,0.85), 0 8px 16px rgba(0,0,0,0.45), inset 0 2px 0 #fff;
+    }
+    #pause-btn:active { transform: translateY(3px) scale(0.96); box-shadow: 0 1px 0 rgba(0,0,0,0.85); }
+
+    /* shoot 按鈕：洋紅光暈底＋立體感（按鈕本身仍固定不動、不縮放） */
+    .shoot-btn::before {
+      content: "";
+      position: absolute; inset: 9%; border-radius: 50%; z-index: -1;
+      background: radial-gradient(circle, rgba(205,10,255,0.34) 0%, rgba(205,10,255,0.10) 58%, transparent 74%);
+    }
+    #bottom-bar {
+      padding-bottom: max(10px, env(safe-area-inset-bottom));
+      background: linear-gradient(to bottom, transparent, rgba(6,18,9,0.55) 38%, rgba(4,12,6,0.88));
+    }
+
+    /* 面板（首頁/暫停/結算/邀請碼）統一質感 */
+    #home-overlay > div, #pause-overlay > div, #result-overlay > div, #invite-form {
+      background: linear-gradient(180deg, #2c240e 0%, #201a09 55%, #181306 100%) !important;
+      border-color: #a97c3f !important;
+      border-radius: 22px !important;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,236,170,0.22), inset 0 0 0 2px rgba(0,0,0,0.35) !important;
+    }
+    #pause-overlay, #result-overlay { background: rgba(8,6,1,0.72); }
+    /* 面板按鈕立體底邊 */
+    #home-overlay button, #home-overlay a, #pause-overlay button, #result-overlay button, #invite-form button[type="submit"] {
+      box-shadow: 0 4px 0 rgba(0,0,0,0.9), 0 8px 14px rgba(0,0,0,0.35);
+    }
+    #home-overlay button:active, #home-overlay a:active, #pause-overlay button:active, #result-overlay button:active {
+      transform: translateY(3px) scale(0.98);
+      box-shadow: 0 1px 0 rgba(0,0,0,0.9);
+    }
+    input[type="range"] { height: 26px; }
+    #score-panel {
+      background: linear-gradient(180deg, rgba(28,22,8,0.94), rgba(5,4,1,0.94));
+      border-color: #a97c3f; border-radius: 16px;
+      box-shadow: 0 5px 0 rgba(0,0,0,0.8), 0 10px 20px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,236,170,0.25);
+    }
+    #cps-panel {
+      background: linear-gradient(180deg, rgba(30,24,14,0.92), rgba(12,10,6,0.92));
+      border-radius: 12px;
+      box-shadow: 0 4px 0 rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,236,170,0.16);
+    }
+    #live-coach-pill, #live-preview-warn {
+      background: rgba(10,8,2,0.72) !important;
+      border-color: rgba(255,230,150,0.35) !important;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.5);
+    }
+
+    /* ===== 2026-12-25 原版影片取色打磨（同色相、不換色系） =====
+       取色：背景 #3e2e02、計時框 #2d2a2d、洋紅圈 #cd0aff、草地 #013217 */
+    body { background: radial-gradient(ellipse 90% 60% at 50% 30%, #332601 0%, #1f1701 60%, #120d00 100%); }
+    .graveyard-bg {
+      background:
+        radial-gradient(ellipse 55% 20% at 24% 34%, rgba(96,74,14,0.20) 0%, transparent 70%),
+        radial-gradient(ellipse 60% 22% at 78% 62%, rgba(88,68,12,0.18) 0%, transparent 70%),
+        radial-gradient(ellipse 50% 18% at 45% 82%, rgba(80,62,10,0.16) 0%, transparent 70%),
+        radial-gradient(ellipse 125% 95% at 50% 42%, #4a3806 0%, #3e2e02 55%, #352701 88%, #2b2001 100%);
+    }
+    #game-shell { border-color: #241a01; }
+    #game-shell::after {
+      background:
+        linear-gradient(to bottom, rgba(24,17,0,0.30), transparent 13%, transparent 84%, rgba(10,8,0,0.40)),
+        radial-gradient(ellipse 105% 88% at 50% 46%, transparent 66%, rgba(16,11,0,0.38) 100%);
+    }
+    #score-panel {
+      background: linear-gradient(180deg, #353235 0%, #262324 100%);
+      border-color: #8a5a20; border-radius: 12px;
+      box-shadow: 0 4px 0 rgba(0,0,0,0.8), 0 8px 16px rgba(0,0,0,0.45);
+    }
+    #cps-panel {
+      background: linear-gradient(180deg, #322f32 0%, #232021 100%);
+      border-color: #6e4a16;
+      box-shadow: 0 3px 0 rgba(0,0,0,0.75);
+    }
+    #score-display { text-shadow: 0 3px 0 rgba(0,0,0,0.85); }
+    #pause-btn {
+      background: #ffffff; border-color: #4a2f0d;
+      box-shadow: 0 4px 0 rgba(0,0,0,0.8), 0 8px 14px rgba(0,0,0,0.4);
+    }
+    #bottom-bar { background: linear-gradient(to bottom, transparent, rgba(1,32,14,0.55) 40%, rgba(1,26,11,0.92)); }
+    #home-overlay > div, #pause-overlay > div, #result-overlay > div, #invite-form {
+      background: linear-gradient(180deg, #2e2a26 0%, #221e1a 60%, #1a1714 100%) !important;
+      border-color: #8a5a20 !important;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.10) !important;
+    }
+    #pause-overlay, #result-overlay { background: rgba(14,10,0,0.72); }
+    #live-coach-pill, #live-preview-warn {
+      background: rgba(32,30,32,0.82) !important;
+      border-color: rgba(255,255,255,0.28) !important;
+    }
+    input[type="range"] { accent-color: #cd0aff; }
+
+    /* ===== 開始畫面／模式選擇配色（只限首頁，遊戲內維持原版配色） =====
+       深墨藍灰底＋洋紅主色（呼應 shoot 圈）＋冷灰卡片，拿掉土棕金邊 */
+    #home-overlay {
+      background:
+        radial-gradient(ellipse 90% 55% at 50% 18%, rgba(205,10,255,0.16) 0%, transparent 60%),
+        radial-gradient(ellipse 80% 50% at 50% 88%, rgba(56,189,248,0.10) 0%, transparent 65%),
+        linear-gradient(180deg, #111827 0%, #0b1220 55%, #070d18 100%) !important;
+    }
+    #home-overlay > div {
+      background: linear-gradient(180deg, rgba(30,41,59,0.96) 0%, rgba(15,23,42,0.98) 100%) !important;
+      border: 1px solid rgba(148,163,184,0.35) !important;
+      border-radius: 24px !important;
+      box-shadow: 0 24px 48px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.08) !important;
+    }
+    #home-overlay .text-2xl { color: #f8fafc !important; letter-spacing: 0.14em; text-shadow: 0 2px 0 rgba(0,0,0,0.6), 0 0 18px rgba(205,10,255,0.35); }
+    #home-overlay .text-\[11px\] { color: #94a3b8 !important; }
+    #home-timed-toggle {
+      background: linear-gradient(180deg, #e879f9 0%, #c026d3 100%) !important;
+      color: #1a0525 !important; border: 1px solid rgba(255,255,255,0.35) !important;
+      border-radius: 14px !important;
+    }
+    #home-timed-submenu {
+      background: rgba(2,6,23,0.55) !important;
+      border: 1px solid rgba(148,163,184,0.25) !important; border-radius: 14px !important;
+    }
+    #home-timed-submenu button, #home-mode-practice, #home-mode-demo {
+      background: rgba(51,65,85,0.55) !important;
+      border: 1px solid rgba(148,163,184,0.30) !important;
+      border-radius: 12px !important; color: #e2e8f0 !important;
+    }
+    #home-mode-timed { box-shadow: inset 3px 0 0 #facc15; }
+    #home-mode-timed4 { box-shadow: inset 3px 0 0 #38bdf8; }
+    #home-mode-halloween, #home-mode-halloween4 { box-shadow: inset 3px 0 0 #fb923c; }
+    #home-mode-practice { box-shadow: inset 3px 0 0 #34d399; }
+    #home-mode-demo { box-shadow: inset 3px 0 0 #a78bfa; }
+    #home-overlay button span:last-child { color: #94a3b8 !important; }
+    #home-timed-toggle span:last-child, #home-timed-toggle span { color: #1a0525 !important; }
+    #home-linktree-btn {
+      background: linear-gradient(180deg, #34d399 0%, #059669 100%) !important;
+      border: 1px solid rgba(255,255,255,0.35) !important; color: #ecfdf5 !important;
+    }
+
+    /* ===== 邀請碼畫面配色（與開始畫面一致：深墨藍灰＋洋紅＋冷灰卡片） ===== */
+    #invite-overlay {
+      background:
+        radial-gradient(ellipse 90% 55% at 50% 18%, rgba(205,10,255,0.16) 0%, transparent 60%),
+        radial-gradient(ellipse 80% 50% at 50% 88%, rgba(56,189,248,0.10) 0%, transparent 65%),
+        linear-gradient(180deg, #111827 0%, #0b1220 55%, #070d18 100%) !important;
+    }
+    #invite-form {
+      background: linear-gradient(180deg, rgba(30,41,59,0.96) 0%, rgba(15,23,42,0.98) 100%) !important;
+      border: 1px solid rgba(148,163,184,0.35) !important;
+      border-radius: 24px !important;
+      box-shadow: 0 24px 48px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.08) !important;
+    }
+    #invite-form .text-2xl { color: #f8fafc !important; letter-spacing: 0.14em; text-shadow: 0 2px 0 rgba(0,0,0,0.6), 0 0 18px rgba(205,10,255,0.35); }
+    #invite-form .text-xs { color: #94a3b8 !important; }
+    #invite-input {
+      background: rgba(2,6,23,0.55) !important;
+      border: 1px solid rgba(148,163,184,0.30) !important;
+      border-radius: 12px !important; color: #e2e8f0 !important;
+    }
+    #invite-input:focus { border-color: #e879f9 !important; box-shadow: 0 0 0 3px rgba(205,10,255,0.25); }
+    #invite-toggle-vis { background: rgba(51,65,85,0.55) !important; border: 1px solid rgba(148,163,184,0.30); color: #cbd5e1 !important; }
+    #invite-error { color: #fda4af !important; }
+    #invite-form button[type="submit"] {
+      background: linear-gradient(180deg, #e879f9 0%, #c026d3 100%) !important;
+      color: #1a0525 !important; border: 1px solid rgba(255,255,255,0.35) !important;
+      border-radius: 14px !important;
+    }
   </style>
 </head>
 <body class="flex items-center justify-center">
   <!-- 手機直螢幕主容器 -->
   <div id="game-shell" class="relative w-full max-w-[460px] h-[100dvh] graveyard-bg overflow-hidden flex flex-col shadow-2xl border-x border-[#2b2205]" style="touch-action:manipulation;">
 
-    <!-- 上方枯枝與蜘蛛網背景裝飾 -->
-    <svg class="absolute top-0 left-0 w-full h-40 pointer-events-none z-0" viewBox="0 0 400 160" preserveAspectRatio="xMidYMin slice">
-      <!-- 蜘蛛網 -->
-      <g stroke="rgba(255,255,255,0.42)" stroke-width="1.2" fill="none">
-        <line x1="145" y1="35" x2="95" y2="95"/>
-        <line x1="145" y1="35" x2="135" y2="115"/>
-        <line x1="145" y1="35" x2="175" y2="105"/>
-        <line x1="145" y1="35" x2="205" y2="75"/>
-        <path d="M126 58 Q142 62 152 55 Q162 56 168 48"/>
-        <path d="M112 75 Q138 82 158 72 Q173 72 184 58"/>
-        <path d="M100 90 Q135 102 166 88 Q186 84 198 68"/>
+    <!-- 上方枯枝與蜘蛛網背景裝飾（灰色粗枝從兩角伸入、雙網、垂釣蜘蛛） -->
+    <svg class="absolute top-0 left-0 w-full h-52 pointer-events-none z-0" viewBox="0 0 400 200" preserveAspectRatio="xMidYMin slice">
+      <!-- 米白蜘蛛網（放射線＋同心弧，掛在枝椏間） -->
+      <g stroke="rgba(245,245,240,0.8)" stroke-width="1" fill="none">
+        <path d="M-6 6 L64 62 M-6 44 L64 62 M22 -6 L64 62 M64 -6 L64 62 M108 -6 L64 62 M118 34 L64 62"/>
+        <path d="M14 16 Q38 30 58 22 M4 40 Q34 56 60 46 M30 58 Q50 66 66 58 M44 30 Q56 38 66 34"/>
+        <path d="M406 6 L336 62 M406 44 L336 62 M378 -6 L336 62 M336 -6 L336 62 M292 -6 L336 62 M282 34 L336 62"/>
+        <path d="M386 16 Q362 30 342 22 M396 40 Q366 56 340 46 M370 58 Q350 66 334 58 M356 30 Q344 38 334 34"/>
+        <path d="M118 66 L158 104 M146 58 L158 104 M186 62 L158 104 M158 104 L132 132 M158 104 L188 126"/>
+        <path d="M134 80 Q154 90 176 78 M126 96 Q152 110 182 94"/>
+        <path d="M282 66 L242 104 M254 58 L242 104 M214 62 L242 104 M242 104 L268 132 M242 104 L212 126"/>
+        <path d="M266 80 Q246 90 224 78 M274 96 Q248 110 218 94"/>
       </g>
-      <!-- 垂釣蜘蛛 -->
-      <g stroke="#fff" stroke-width="1">
-        <line x1="88" y1="22" x2="88" y2="54"/>
-        <line x1="258" y1="16" x2="258" y2="48"/>
+      <!-- 灰色粗枯枝：黑描邊底＋灰面＋多分叉細枝，從兩上角伸入 -->
+      <g fill="none" stroke-linecap="round">
+        <path d="M-14 4 Q54 26 104 66 Q140 94 196 88" stroke="#141414" stroke-width="21"/>
+        <path d="M-14 4 Q54 26 104 66 Q140 94 196 88" stroke="#6f6f6f" stroke-width="13"/>
+        <path d="M-14 4 Q54 26 104 66 Q140 94 196 88" stroke="#8a8a8a" stroke-width="5"/>
+        <path d="M22 16 Q40 -2 72 2 M58 36 Q82 20 110 28 M104 66 Q118 46 146 42 M140 86 Q158 70 184 72" stroke="#141414" stroke-width="10"/>
+        <path d="M22 16 Q40 -2 72 2 M58 36 Q82 20 110 28 M104 66 Q118 46 146 42 M140 86 Q158 70 184 72" stroke="#757575" stroke-width="5.5"/>
+        <path d="M414 4 Q346 26 296 66 Q260 94 204 88" stroke="#141414" stroke-width="21"/>
+        <path d="M414 4 Q346 26 296 66 Q260 94 204 88" stroke="#6f6f6f" stroke-width="13"/>
+        <path d="M414 4 Q346 26 296 66 Q260 94 204 88" stroke="#8a8a8a" stroke-width="5"/>
+        <path d="M378 16 Q360 -2 328 2 M342 36 Q318 20 290 28 M296 66 Q282 46 254 42 M260 86 Q242 70 216 72" stroke="#141414" stroke-width="10"/>
+        <path d="M378 16 Q360 -2 328 2 M342 36 Q318 20 290 28 M296 66 Q282 46 254 42 M260 86 Q242 70 216 72" stroke="#757575" stroke-width="5.5"/>
+      </g>
+      <!-- 垂釣小白蜘蛛 -->
+      <g stroke="rgba(240,240,240,0.85)" stroke-width="1">
+        <line x1="118" y1="72" x2="118" y2="104"/><line x1="282" y1="72" x2="282" y2="104"/>
       </g>
       <g fill="#f3f4f6" stroke="#111" stroke-width="0.8">
-        <circle cx="88" cy="57" r="4"/>
-        <circle cx="88" cy="63" r="3"/>
-        <circle cx="258" cy="51" r="4"/>
-        <circle cx="258" cy="57" r="3"/>
+        <circle cx="118" cy="108" r="4"/><circle cx="118" cy="114" r="2.8"/>
+        <circle cx="282" cy="108" r="4"/><circle cx="282" cy="114" r="2.8"/>
       </g>
-      <!-- 黑色枯枝 -->
-      <path d="M-10 38 Q45 12 105 46 Q155 62 215 36 Q290 12 410 42" fill="none" stroke="#0b0b0b" stroke-width="14" stroke-linecap="round"/>
     </svg>
 
     <!-- 頂部 HUD：極簡分數 / 每秒點擊數 / 暫停（獨立圖層避免互相重繪） -->
     <div class="relative z-20 flex items-start justify-between px-3 safe-top" style="transform:translate3d(0,0,0); contain:layout style;">
       <div class="flex flex-col gap-1">
         <!-- 分數 / 時間板（極簡黑底橘框，貼近參考圖） -->
-        <div class="bg-[#1b1815]/95 border-[3px] border-[#8b5a2b] rounded-xl px-4 py-1.5 shadow-lg min-w-[92px] text-center">
+        <div id="score-panel" class="relative bg-black/90 border-[3px] border-[#8a6a3a] rounded-xl px-4 py-1.5 shadow-lg min-w-[96px] text-center">
           <div id="score-display" class="text-4xl leading-none font-black text-white tabular-nums">30</div>
           <div id="timer-display" class="text-xs font-black text-[#e865ff] tracking-wide tabular-nums mt-1">0</div>
         </div>
         <!-- 即時每秒擊殺數（CPS）與單局最高紀錄 -->
-        <div class="bg-[#1b1815]/90 border-[2px] border-[#8b5a2b] rounded-lg px-2.5 py-0.5 text-center shadow flex flex-col leading-tight">
+        <div id="cps-panel" class="bg-[#1b1815]/90 border-[2px] border-[#8b5a2b] rounded-lg px-2.5 py-0.5 text-center shadow flex flex-col leading-tight">
           <span id="cps-display" class="text-xs font-black text-[#fff176] tracking-wide tabular-nums">0.0 /s</span>
           <span id="max-cps-display" class="text-[10px] font-bold text-[#c77dff] tracking-wide tabular-nums">MAX 0.0</span>
         </div>
@@ -246,7 +467,7 @@
           <svg id="sound-off-icon"></svg>
         </button>
 
-        <button id="pause-btn" aria-label="暫停" class="w-12 h-12 rounded-full bg-white border-[4px] border-[#5c3a1e] shadow-lg flex items-center justify-center active:scale-90 transition">
+        <button id="pause-btn" aria-label="暫停" class="w-14 h-14 rounded-full bg-white border-[4px] border-black shadow-lg flex items-center justify-center active:scale-90 transition">
           <svg class="w-6 h-6 text-[#23170d]" viewBox="0 0 24 24" fill="currentColor">
             <rect x="6" y="5" width="4.5" height="14" rx="1"/>
             <rect x="13.5" y="5" width="4.5" height="14" rx="1"/>
@@ -282,22 +503,18 @@
     <!-- 底部鐵柵欄與粉紫色準星 shoot 按鈕（獨立圖層隔離重繪） -->
     <div id="bottom-bar" class="relative z-20 w-full shrink-0 pt-2 pb-2 px-1" style="transform:translate3d(0,0,0); contain:layout style;">
       <!-- 鐵柵欄背景 SVG（一般模式） -->
-      <svg id="bottom-fence-bg" class="absolute bottom-0 left-0 w-full h-24 pointer-events-none opacity-85" viewBox="0 0 400 100" preserveAspectRatio="none">
-        <rect x="0" y="58" width="400" height="42" fill="#0d2618"/>
-        <g stroke="#cbd5e1" stroke-width="2.5" fill="none">
-          <line x1="20" y1="30" x2="20" y2="100"/>
-          <line x1="55" y1="26" x2="55" y2="100"/>
-          <line x1="90" y1="30" x2="90" y2="100"/>
-          <line x1="125" y1="26" x2="125" y2="100"/>
-          <line x1="160" y1="30" x2="160" y2="100"/>
-          <line x1="200" y1="20" x2="200" y2="100"/>
-          <line x1="240" y1="30" x2="240" y2="100"/>
-          <line x1="275" y1="26" x2="275" y2="100"/>
-          <line x1="310" y1="30" x2="310" y2="100"/>
-          <line x1="345" y1="26" x2="345" y2="100"/>
-          <line x1="380" y1="30" x2="380" y2="100"/>
-          <line x1="0" y1="44" x2="400" y2="44" stroke-width="3.5"/>
-          <line x1="0" y1="80" x2="400" y2="80" stroke-width="3.5"/>
+      <svg id="bottom-fence-bg" class="absolute bottom-0 left-0 w-full h-24 pointer-events-none" viewBox="0 0 400 100" preserveAspectRatio="none">
+        <rect x="0" y="66" width="400" height="34" fill="#032a14"/>
+        <path d="M0 72 Q24 56 48 68 Q74 54 100 67 Q128 55 154 68 Q182 54 208 67 Q236 55 262 68 Q290 54 316 67 Q344 55 370 68 Q388 60 400 66 L400 100 L0 100 Z" fill="#05351a"/>
+        <path d="M6 100 L12 82 L18 100 M58 100 L64 80 L70 100 M112 100 L118 82 L124 100 M166 100 L172 80 L178 100 M220 100 L226 82 L232 100 M274 100 L280 80 L286 100 M328 100 L334 82 L340 100 M380 100 L386 80 L392 100" fill="#06401e"/>
+        <g stroke="#9aa4ac" stroke-width="2.6" fill="none">
+          <path d="M20 34 L20 100 M55 28 L55 100 M90 34 L90 100 M125 28 L125 100 M160 34 L160 100 M200 24 L200 100 M240 34 L240 100 M275 28 L275 100 M310 34 L310 100 M345 28 L345 100 M380 34 L380 100"/>
+          <line x1="0" y1="46" x2="400" y2="46" stroke-width="3.6"/>
+          <line x1="0" y1="82" x2="400" y2="82" stroke-width="3.6"/>
+          <path d="M37 64 q-9 -10 0 -16 q9 6 0 16 M107 64 q-9 -10 0 -16 q9 6 0 16 M180 64 q-9 -10 0 -16 q9 6 0 16 M257 64 q-9 -10 0 -16 q9 6 0 16 M327 64 q-9 -10 0 -16 q9 6 0 16" stroke-width="2"/>
+        </g>
+        <g fill="#c3ccd2" stroke="#5c666d" stroke-width="1">
+          <path d="M20 20 L25 34 L15 34 Z"/><path d="M55 14 L60 28 L50 28 Z"/><path d="M90 20 L95 34 L85 34 Z"/><path d="M125 14 L130 28 L120 28 Z"/><path d="M160 20 L165 34 L155 34 Z"/><path d="M200 10 L205 24 L195 24 Z"/><path d="M240 20 L245 34 L235 34 Z"/><path d="M275 14 L280 28 L270 28 Z"/><path d="M310 20 L315 34 L305 34 Z"/><path d="M345 14 L350 28 L340 28 Z"/><path d="M380 20 L385 34 L375 34 Z"/>
         </g>
       </svg>
 
@@ -306,35 +523,63 @@
         <defs>
           <!-- 南瓜樣式 A：亮橘黑臉 Jack -->
           <g id="deco-pumpkin-a">
-            <ellipse cx="-11" cy="1" rx="11" ry="12" fill="#c2410c" stroke="#0a0a0a" stroke-width="1.3"/>
-            <ellipse cx="11" cy="1" rx="11" ry="12" fill="#c2410c" stroke="#0a0a0a" stroke-width="1.3"/>
-            <ellipse cx="-5.5" cy="0" rx="9" ry="13" fill="#ea580c" stroke="#0a0a0a" stroke-width="1.2"/>
-            <ellipse cx="5.5" cy="0" rx="9" ry="13" fill="#ea580c" stroke="#0a0a0a" stroke-width="1.2"/>
-            <ellipse cx="0" cy="0" rx="7" ry="13.5" fill="#f97316" stroke="#0a0a0a" stroke-width="1.2"/>
-            <polygon points="-10,-1 -5,-7 -2,-1" fill="#0a0a0a"/>
-            <polygon points="10,-1 5,-7 2,-1" fill="#0a0a0a"/>
-            <path d="M-9,5 Q0,11 9,5 L6,7.5 L3,5.5 L0,8.5 L-3,5.5 L-6,7.5 Z" fill="#0a0a0a"/>
+            <path d="M-2,-12 C-3,-17 1,-20 5,-20 C4,-16 4,-14 5,-12 Z" fill="#3f6212" stroke="#0a0a0a" stroke-width="1.2" stroke-linejoin="round"/>
+            <ellipse cx="0" cy="1" rx="20" ry="14.5" fill="#c2410c" stroke="#0a0a0a" stroke-width="1.5"/>
+            <ellipse cx="-9" cy="1" rx="11" ry="13.8" fill="#ea580c"/>
+            <ellipse cx="9" cy="1" rx="11" ry="13.8" fill="#ea580c"/>
+            <ellipse cx="0" cy="0.5" rx="8" ry="14.2" fill="#ff8c1a"/>
+            <g fill="none" stroke="rgba(124,45,18,0.55)" stroke-width="1.1" stroke-linecap="round">
+              <path d="M-9,-12.5 C-13,-6 -13,7 -9,13.5"/>
+              <path d="M9,-12.5 C13,-6 13,7 9,13.5"/>
+              <path d="M-17,-7 C-19.5,-1 -19.5,6 -16.5,11"/>
+              <path d="M17,-7 C19.5,-1 19.5,6 16.5,11"/>
+            </g>
+            <ellipse cx="-7" cy="-7" rx="6" ry="3" fill="rgba(255,255,255,0.20)" transform="rotate(-18 -7 -7)"/>
+            
+            <polygon points="-12.5,-1.5 -6,-9 -1.5,-1.5" fill="#160a02" stroke="#0a0a0a" stroke-width="0.7" stroke-linejoin="round"/>
+            <polygon points="12.5,-1.5 6,-9 1.5,-1.5" fill="#160a02" stroke="#0a0a0a" stroke-width="0.7" stroke-linejoin="round"/>
+            <polygon points="0,-3.5 2.6,0.5 -2.6,0.5" fill="#160a02" stroke="#0a0a0a" stroke-width="0.6" stroke-linejoin="round"/>
+            <path d="M-12,4 Q0,13 12,4 L9,8.5 L5.5,5.5 L2,9.5 L-1.5,6 L-5,9.5 L-8.5,6 Z" fill="#160a02" stroke="#0a0a0a" stroke-width="0.7" stroke-linejoin="round"/>
           </g>
           <!-- 南瓜樣式 B：深橘黃眼發光 Jack -->
           <g id="deco-pumpkin-b">
-            <ellipse cx="-10" cy="1" rx="10" ry="11" fill="#9a3412" stroke="#0a0a0a" stroke-width="1.3"/>
-            <ellipse cx="10" cy="1" rx="10" ry="11" fill="#9a3412" stroke="#0a0a0a" stroke-width="1.3"/>
-            <ellipse cx="-5" cy="0" rx="8.5" ry="12" fill="#c2410c" stroke="#0a0a0a" stroke-width="1.2"/>
-            <ellipse cx="5" cy="0" rx="8.5" ry="12" fill="#c2410c" stroke="#0a0a0a" stroke-width="1.2"/>
-            <ellipse cx="0" cy="0" rx="6.5" ry="12.5" fill="#ea580c" stroke="#0a0a0a" stroke-width="1.2"/>
-            <polygon points="-9,-1 -4,-6.5 -1.5,-1" fill="#fde047" stroke="#0a0a0a" stroke-width="0.5"/>
-            <polygon points="9,-1 4,-6.5 1.5,-1" fill="#fde047" stroke="#0a0a0a" stroke-width="0.5"/>
-            <path d="M-7,4.5 Q0,9.5 7,4.5 L4.5,6.5 L2,4.5 L0,7 L-2,4.5 L-4.5,6.5 Z" fill="#fde047" stroke="#0a0a0a" stroke-width="0.5"/>
+            <path d="M-2,-12 C-3,-17 1,-20 5,-20 C4,-16 4,-14 5,-12 Z" fill="#3f6212" stroke="#0a0a0a" stroke-width="1.2" stroke-linejoin="round"/>
+            <ellipse cx="0" cy="1" rx="20" ry="14.5" fill="#9a3412" stroke="#0a0a0a" stroke-width="1.5"/>
+            <ellipse cx="-9" cy="1" rx="11" ry="13.8" fill="#c2410c"/>
+            <ellipse cx="9" cy="1" rx="11" ry="13.8" fill="#c2410c"/>
+            <ellipse cx="0" cy="0.5" rx="8" ry="14.2" fill="#ea580c"/>
+            <g fill="none" stroke="rgba(124,45,18,0.55)" stroke-width="1.1" stroke-linecap="round">
+              <path d="M-9,-12.5 C-13,-6 -13,7 -9,13.5"/>
+              <path d="M9,-12.5 C13,-6 13,7 9,13.5"/>
+              <path d="M-17,-7 C-19.5,-1 -19.5,6 -16.5,11"/>
+              <path d="M17,-7 C19.5,-1 19.5,6 16.5,11"/>
+            </g>
+            <ellipse cx="-7" cy="-7" rx="6" ry="3" fill="rgba(255,255,255,0.20)" transform="rotate(-18 -7 -7)"/>
+            <g fill="#fde047" opacity="0.35"><polygon points="-13,-2 -6,-10 -1,-2"/><polygon points="13,-2 6,-10 1,-2"/></g>
+            <polygon points="-12.5,-1.5 -6,-9 -1.5,-1.5" fill="#fde047" stroke="#0a0a0a" stroke-width="0.7" stroke-linejoin="round"/>
+            <polygon points="12.5,-1.5 6,-9 1.5,-1.5" fill="#fde047" stroke="#0a0a0a" stroke-width="0.7" stroke-linejoin="round"/>
+            <polygon points="0,-3.5 2.6,0.5 -2.6,0.5" fill="#fde047" stroke="#0a0a0a" stroke-width="0.6" stroke-linejoin="round"/>
+            <path d="M-12,4 Q0,13 12,4 L9,8.5 L5.5,5.5 L2,9.5 L-1.5,6 L-5,9.5 L-8.5,6 Z" fill="#fde047" stroke="#0a0a0a" stroke-width="0.7" stroke-linejoin="round"/>
           </g>
           <!-- 南瓜樣式 C：金橘小南瓜（純黑眼） -->
           <g id="deco-pumpkin-c">
-            <ellipse cx="-8.5" cy="0.5" rx="8.5" ry="9.5" fill="#ea580c" stroke="#0a0a0a" stroke-width="1.2"/>
-            <ellipse cx="8.5" cy="0.5" rx="8.5" ry="9.5" fill="#ea580c" stroke="#0a0a0a" stroke-width="1.2"/>
-            <ellipse cx="-4" cy="0" rx="7" ry="10.2" fill="#f97316" stroke="#0a0a0a" stroke-width="1.1"/>
-            <ellipse cx="4" cy="0" rx="7" ry="10.2" fill="#f97316" stroke="#0a0a0a" stroke-width="1.1"/>
-            <ellipse cx="0" cy="0" rx="5.5" ry="10.6" fill="#fb923c" stroke="#0a0a0a" stroke-width="1.1"/>
-            <polygon points="-7.5,-0.5 -3.5,-5 -1.5,-0.5" fill="#0a0a0a"/>
-            <polygon points="7.5,-0.5 3.5,-5 1.5,-0.5" fill="#0a0a0a"/>
+            <path d="M-2,-12 C-3,-17 1,-20 5,-20 C4,-16 4,-14 5,-12 Z" fill="#3f6212" stroke="#0a0a0a" stroke-width="1.2" stroke-linejoin="round"/>
+            <ellipse cx="0" cy="1" rx="20" ry="14.5" fill="#ea580c" stroke="#0a0a0a" stroke-width="1.5"/>
+            <ellipse cx="-9" cy="1" rx="11" ry="13.8" fill="#f97316"/>
+            <ellipse cx="9" cy="1" rx="11" ry="13.8" fill="#f97316"/>
+            <ellipse cx="0" cy="0.5" rx="8" ry="14.2" fill="#fb923c"/>
+            <g fill="none" stroke="rgba(124,45,18,0.55)" stroke-width="1.1" stroke-linecap="round">
+              <path d="M-9,-12.5 C-13,-6 -13,7 -9,13.5"/>
+              <path d="M9,-12.5 C13,-6 13,7 9,13.5"/>
+              <path d="M-17,-7 C-19.5,-1 -19.5,6 -16.5,11"/>
+              <path d="M17,-7 C19.5,-1 19.5,6 16.5,11"/>
+            </g>
+            <ellipse cx="-7" cy="-7" rx="6" ry="3" fill="rgba(255,255,255,0.20)" transform="rotate(-18 -7 -7)"/>
+            
+            <polygon points="-12.5,-1.5 -6,-9 -1.5,-1.5" fill="#160a02" stroke="#0a0a0a" stroke-width="0.7" stroke-linejoin="round"/>
+            <polygon points="12.5,-1.5 6,-9 1.5,-1.5" fill="#160a02" stroke="#0a0a0a" stroke-width="0.7" stroke-linejoin="round"/>
+            <polygon points="0,-3.5 2.6,0.5 -2.6,0.5" fill="#160a02" stroke="#0a0a0a" stroke-width="0.6" stroke-linejoin="round"/>
+            <path d="M-12,4 Q0,13 12,4 L9,8.5 L5.5,5.5 L2,9.5 L-1.5,6 L-5,9.5 L-8.5,6 Z" fill="#160a02" stroke="#0a0a0a" stroke-width="0.7" stroke-linejoin="round"/>
           </g>
         </defs>
 
@@ -385,48 +630,57 @@
         <!-- 左 -->
         <button class="shoot-btn" data-lane="0" aria-label="射擊左邊">
           <svg viewBox="0 0 120 124" class="w-full h-full">
-            <circle cx="60" cy="65" r="52" fill="rgba(0,0,0,0.45)"/>
-            <circle cx="60" cy="60" r="52" fill="rgba(18,8,24,0.86)" stroke="#000" stroke-width="6"/>
-            <circle cx="60" cy="60" r="46" fill="none" stroke="#e865ff" stroke-width="6"/>
-            <circle cx="60" cy="60" r="39" fill="none" stroke="#9d17b5" stroke-width="2"/>
-            <line x1="60" y1="6" x2="60" y2="26" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
-            <line x1="60" y1="94" x2="60" y2="114" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
-            <line x1="6" y1="60" x2="26" y2="60" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
-            <line x1="94" y1="60" x2="114" y2="60" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
-            <path d="M32 45 L88 41 L88 47 L69 49 L68 57 L58 58 L54 68 L41 68 L45 55 L32 54 Z" fill="#ffffff"/>
-            <text x="60" y="79" text-anchor="middle" font-size="31" class="shoot-text">shoot</text>
+            <circle cx="60" cy="66" r="53" fill="rgba(0,0,0,0.5)"/>
+            <circle cx="60" cy="60" r="53" fill="#050505" stroke="#000" stroke-width="5"/>
+            <circle cx="60" cy="60" r="47" fill="none" stroke="#cd0aff" stroke-width="9"/>
+            <circle cx="60" cy="60" r="41" fill="none" stroke="#7a0a9e" stroke-width="2"/>
+            <line x1="60" y1="2" x2="60" y2="16" stroke="#cd0aff" stroke-width="6" stroke-linecap="round"/>
+            <line x1="60" y1="104" x2="60" y2="118" stroke="#cd0aff" stroke-width="6" stroke-linecap="round"/>
+            <line x1="2" y1="60" x2="16" y2="60" stroke="#cd0aff" stroke-width="6" stroke-linecap="round"/>
+            <line x1="104" y1="60" x2="118" y2="60" stroke="#cd0aff" stroke-width="6" stroke-linecap="round"/>
+            <!-- 白色左輪手槍剪影：長槍管＋彈巢＋斜握把 -->
+            <path d="M24 40 L94 35 L94 42 L76 44 L75 50 L64 51 L58 66 L42 66 L47 51 L34 50 L24 48 Z" fill="#ffffff" stroke="#000" stroke-width="2" stroke-linejoin="round"/>
+            <circle cx="62" cy="46" r="6.5" fill="#ffffff" stroke="#000" stroke-width="2"/>
+            <path d="M86 35 L90 30 L94 30 L94 35 Z" fill="#ffffff" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/>
+            <text x="60" y="88" text-anchor="middle" font-size="33" class="shoot-text">shoot</text>
           </svg>
         </button>
 
         <!-- 中 -->
         <button class="shoot-btn" data-lane="1" aria-label="射擊中間">
           <svg viewBox="0 0 120 124" class="w-full h-full">
-            <circle cx="60" cy="65" r="52" fill="rgba(0,0,0,0.45)"/>
-            <circle cx="60" cy="60" r="52" fill="rgba(18,8,24,0.86)" stroke="#000" stroke-width="6"/>
-            <circle cx="60" cy="60" r="46" fill="none" stroke="#e865ff" stroke-width="6"/>
-            <circle cx="60" cy="60" r="39" fill="none" stroke="#9d17b5" stroke-width="2"/>
-            <line x1="60" y1="6" x2="60" y2="26" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
-            <line x1="60" y1="94" x2="60" y2="114" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
-            <line x1="6" y1="60" x2="26" y2="60" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
-            <line x1="94" y1="60" x2="114" y2="60" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
-            <path d="M32 45 L88 41 L88 47 L69 49 L68 57 L58 58 L54 68 L41 68 L45 55 L32 54 Z" fill="#ffffff"/>
-            <text x="60" y="79" text-anchor="middle" font-size="31" class="shoot-text">shoot</text>
+            <circle cx="60" cy="66" r="53" fill="rgba(0,0,0,0.5)"/>
+            <circle cx="60" cy="60" r="53" fill="#050505" stroke="#000" stroke-width="5"/>
+            <circle cx="60" cy="60" r="47" fill="none" stroke="#cd0aff" stroke-width="9"/>
+            <circle cx="60" cy="60" r="41" fill="none" stroke="#7a0a9e" stroke-width="2"/>
+            <line x1="60" y1="2" x2="60" y2="16" stroke="#cd0aff" stroke-width="6" stroke-linecap="round"/>
+            <line x1="60" y1="104" x2="60" y2="118" stroke="#cd0aff" stroke-width="6" stroke-linecap="round"/>
+            <line x1="2" y1="60" x2="16" y2="60" stroke="#cd0aff" stroke-width="6" stroke-linecap="round"/>
+            <line x1="104" y1="60" x2="118" y2="60" stroke="#cd0aff" stroke-width="6" stroke-linecap="round"/>
+            <!-- 白色左輪手槍剪影：長槍管＋彈巢＋斜握把 -->
+            <path d="M24 40 L94 35 L94 42 L76 44 L75 50 L64 51 L58 66 L42 66 L47 51 L34 50 L24 48 Z" fill="#ffffff" stroke="#000" stroke-width="2" stroke-linejoin="round"/>
+            <circle cx="62" cy="46" r="6.5" fill="#ffffff" stroke="#000" stroke-width="2"/>
+            <path d="M86 35 L90 30 L94 30 L94 35 Z" fill="#ffffff" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/>
+            <text x="60" y="88" text-anchor="middle" font-size="33" class="shoot-text">shoot</text>
           </svg>
         </button>
 
         <!-- 右 -->
         <button class="shoot-btn" data-lane="2" aria-label="射擊右邊">
           <svg viewBox="0 0 120 124" class="w-full h-full">
-            <circle cx="60" cy="65" r="52" fill="rgba(0,0,0,0.45)"/>
-            <circle cx="60" cy="60" r="52" fill="rgba(18,8,24,0.86)" stroke="#000" stroke-width="6"/>
-            <circle cx="60" cy="60" r="46" fill="none" stroke="#e865ff" stroke-width="6"/>
-            <circle cx="60" cy="60" r="39" fill="none" stroke="#9d17b5" stroke-width="2"/>
-            <line x1="60" y1="6" x2="60" y2="26" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
-            <line x1="60" y1="94" x2="60" y2="114" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
-            <line x1="6" y1="60" x2="26" y2="60" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
-            <line x1="94" y1="60" x2="114" y2="60" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
-            <path d="M32 45 L88 41 L88 47 L69 49 L68 57 L58 58 L54 68 L41 68 L45 55 L32 54 Z" fill="#ffffff"/>
-            <text x="60" y="79" text-anchor="middle" font-size="31" class="shoot-text">shoot</text>
+            <circle cx="60" cy="66" r="53" fill="rgba(0,0,0,0.5)"/>
+            <circle cx="60" cy="60" r="53" fill="#050505" stroke="#000" stroke-width="5"/>
+            <circle cx="60" cy="60" r="47" fill="none" stroke="#cd0aff" stroke-width="9"/>
+            <circle cx="60" cy="60" r="41" fill="none" stroke="#7a0a9e" stroke-width="2"/>
+            <line x1="60" y1="2" x2="60" y2="16" stroke="#cd0aff" stroke-width="6" stroke-linecap="round"/>
+            <line x1="60" y1="104" x2="60" y2="118" stroke="#cd0aff" stroke-width="6" stroke-linecap="round"/>
+            <line x1="2" y1="60" x2="16" y2="60" stroke="#cd0aff" stroke-width="6" stroke-linecap="round"/>
+            <line x1="104" y1="60" x2="118" y2="60" stroke="#cd0aff" stroke-width="6" stroke-linecap="round"/>
+            <!-- 白色左輪手槍剪影：長槍管＋彈巢＋斜握把 -->
+            <path d="M24 40 L94 35 L94 42 L76 44 L75 50 L64 51 L58 66 L42 66 L47 51 L34 50 L24 48 Z" fill="#ffffff" stroke="#000" stroke-width="2" stroke-linejoin="round"/>
+            <circle cx="62" cy="46" r="6.5" fill="#ffffff" stroke="#000" stroke-width="2"/>
+            <path d="M86 35 L90 30 L94 30 L94 35 Z" fill="#ffffff" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/>
+            <text x="60" y="88" text-anchor="middle" font-size="33" class="shoot-text">shoot</text>
           </svg>
         </button>
       </div>
@@ -537,7 +791,7 @@
         <!-- 跳動時間設定 -->
         <div class="w-full flex flex-col gap-1 text-center">
           <label for="jump-duration-slider" class="text-xs font-bold text-[#fff176]">
-            跳動時間：<span id="jump-duration-label">0.50</span> 秒
+            跳動時間：<span id="jump-duration-label">0.30</span> 秒
           </label>
           <input
             id="jump-duration-slider"
@@ -545,14 +799,14 @@
             min="0.2"
             max="1.5"
             step="0.05"
-            value="0.5"
+            value="0.3"
             class="w-full accent-[#e865ff] cursor-pointer"
           />
         </div>
         <!-- 萬聖節大頭額外跳動時間設定 -->
         <div id="halloween-jump-control" class="w-full flex flex-col gap-1 text-center rounded-xl px-2 py-1.5 halloween-jump-inactive">
           <label for="halloween-extra-jump-slider" class="text-[11px] font-bold text-[#fb923c] tabular-nums">
-            大頭額外跳動：+<span id="halloween-extra-jump-label">0.50</span> 秒（共 <span id="halloween-total-jump-label">1.00</span> 秒）
+            大頭額外跳動：+<span id="halloween-extra-jump-label">0.50</span> 秒（共 <span id="halloween-total-jump-label">0.80</span> 秒）
           </label>
           <input
             id="halloween-extra-jump-slider"
@@ -600,7 +854,7 @@
         <div class="w-full flex flex-col gap-1.5">
           <div id="zombie-scale-3-wrap" class="w-full flex flex-col gap-1 text-center rounded-xl px-2 py-1.5 scale-control-active">
             <label for="zombie-scale-3-slider" class="text-xs font-bold text-[#fff176]">
-              三行殭屍大小：<span id="zombie-scale-3-label">85</span>%
+              三行殭屍大小：<span id="zombie-scale-3-label">65</span>%
             </label>
             <input
               id="zombie-scale-3-slider"
@@ -608,7 +862,7 @@
               min="60"
               max="130"
               step="5"
-              value="85"
+              value="65"
               class="w-full accent-[#e865ff] cursor-pointer"
             />
           </div>
@@ -663,15 +917,20 @@
         <!-- 標題與萬聖節南瓜帽小圖示 -->
         <div class="flex flex-col items-center gap-1">
           <svg class="w-12 h-11 drop-shadow-[0_3px_0_rgba(0,0,0,0.7)]" viewBox="0 0 64 56" aria-hidden="true">
-            <path d="M30 14 C29 6, 34 2, 39 3 C37 7, 36 10, 36 14 Z" fill="#22c55e" stroke="#0a0a0a" stroke-width="3" stroke-linejoin="round"/>
-            <ellipse cx="19" cy="34" rx="13" ry="15" fill="#ea580c" stroke="#0a0a0a" stroke-width="3"/>
-            <ellipse cx="45" cy="34" rx="13" ry="15" fill="#ea580c" stroke="#0a0a0a" stroke-width="3"/>
-            <ellipse cx="26" cy="33" rx="11" ry="16" fill="#f97316" stroke="#0a0a0a" stroke-width="3"/>
-            <ellipse cx="38" cy="33" rx="11" ry="16" fill="#f97316" stroke="#0a0a0a" stroke-width="3"/>
-            <ellipse cx="32" cy="33" rx="9" ry="17" fill="#ff8c1a" stroke="#0a0a0a" stroke-width="3"/>
-            <polygon points="21,29 27,24 28,31" fill="#1a0802"/>
-            <polygon points="43,29 37,24 36,31" fill="#1a0802"/>
-            <path d="M22 39 Q32 45 42 39 L38 41 L35 39 L32 42 L29 39 L26 41 Z" fill="#1a0802"/>
+            <path d="M29 15 C28 7 33 2 39 3 C37 7 36 11 37 15 Z" fill="#3f6212" stroke="#0a0a0a" stroke-width="2.6" stroke-linejoin="round"/>
+            <ellipse cx="32" cy="34" rx="26" ry="19" fill="#c2410c" stroke="#0a0a0a" stroke-width="2.8"/>
+            <ellipse cx="20" cy="34" rx="14" ry="18" fill="#ea580c"/>
+            <ellipse cx="44" cy="34" rx="14" ry="18" fill="#ea580c"/>
+            <ellipse cx="32" cy="33.5" rx="10.5" ry="18.6" fill="#ff8c1a"/>
+            <g fill="none" stroke="rgba(124,45,18,0.55)" stroke-width="1.6" stroke-linecap="round">
+              <path d="M20 17 C15 25 15 42 20 50"/>
+              <path d="M44 17 C49 25 49 42 44 50"/>
+            </g>
+            <ellipse cx="23" cy="24" rx="7" ry="3.4" fill="rgba(255,255,255,0.22)" transform="rotate(-18 23 24)"/>
+            <polygon points="16,32 24,23 29,32" fill="#160a02" stroke="#0a0a0a" stroke-width="1" stroke-linejoin="round"/>
+            <polygon points="48,32 40,23 35,32" fill="#160a02" stroke="#0a0a0a" stroke-width="1" stroke-linejoin="round"/>
+            <polygon points="32,29 35.5,34.5 28.5,34.5" fill="#160a02" stroke="#0a0a0a" stroke-width="0.9" stroke-linejoin="round"/>
+            <path d="M17 39 Q32 50 47 39 L43 44 L38.5 40.5 L34 45.5 L30 41 L25.5 45.5 L21 44 Z" fill="#160a02" stroke="#0a0a0a" stroke-width="1" stroke-linejoin="round"/>
           </svg>
           <div class="text-2xl font-black text-[#fff176] tracking-wider drop-shadow-[0_2px_0_#000]">ZOMBIE TRAINER</div>
           <div class="text-[11px] font-bold text-white/70">請選擇要挑戰的模式</div>
@@ -861,11 +1120,11 @@
 
     // ---------- 殭屍配色：藍、紅、紫、綠、黃 ----------
     const ZOMBIE_PALETTES = [
-      { skin: "#63a4ff", dark: "#1e56a0", nose: "#4f8ce6" }, // 藍
-      { skin: "#ff6b6b", dark: "#a82424", nose: "#e05252" }, // 紅
-      { skin: "#c77dff", dark: "#6b21a8", nose: "#a855f7" }, // 紫
-      { skin: "#6ee787", dark: "#1f7a38", nose: "#4ade80" }, // 綠
-      { skin: "#fde047", dark: "#a16207", nose: "#eab308" }  // 黃／金
+      { skin: "#4894fd", dark: "#0e3b7d", nose: "#3a7fd6" }, // 藍
+      { skin: "#fb5b48", dark: "#7e190e", nose: "#e04a38" }, // 紅
+      { skin: "#a86be8", dark: "#4b2a6e", nose: "#8f52cc" }, // 紫
+      { skin: "#58c95e", dark: "#1e5c26", nose: "#43ad4a" }, // 綠
+      { skin: "#f5c542", dark: "#7a5c14", nose: "#dda92e" }  // 黃／金
     ];
 
     // 各模式設定（限時四種模式各自擁有獨立的 5 局歷史曲線紀錄）
@@ -905,17 +1164,22 @@
 
       const pumpkinHatSvg = hasPumpkinHat
         ? `
-          <!-- 橘色南瓜帽（萬聖節過金色前顯示，無綠梗＋Jack 黑眼睛，細黑邊） -->
+          <!-- 南瓜帽（重繪：飽滿瓜身＋瓜瓣刻紋＋彎梗＋Jack 刻臉） -->
           <g>
-            <ellipse cx="36" cy="23" rx="18" ry="14" fill="#ea580c" stroke="#0a0a0a" stroke-width="1.9"/>
-            <ellipse cx="74" cy="23" rx="18" ry="14" fill="#ea580c" stroke="#0a0a0a" stroke-width="1.9"/>
-            <ellipse cx="45" cy="21" rx="15" ry="15" fill="#f97316" stroke="#0a0a0a" stroke-width="1.7"/>
-            <ellipse cx="65" cy="21" rx="15" ry="15" fill="#f97316" stroke="#0a0a0a" stroke-width="1.7"/>
-            <ellipse cx="55" cy="21" rx="12" ry="16" fill="#ff8c1a" stroke="#0a0a0a" stroke-width="1.7"/>
-            <polygon points="31,21 41,9.5 49.5,20" fill="#0a0a0a" stroke="#0a0a0a" stroke-width="0.6" stroke-linejoin="round"/>
-            <polygon points="79,21 69,9.5 60.5,20" fill="#0a0a0a" stroke="#0a0a0a" stroke-width="0.6" stroke-linejoin="round"/>
-            <path d="M51 10.5 Q55 8.5 59 10.5" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="2" stroke-linecap="round"/>
-            <path d="M19 29 Q55 21 91 29 Q91 34 86 35 Q55 28 24 35 Q19 34 19 29 Z" fill="#2a1103" stroke="#0a0a0a" stroke-width="1.3" stroke-linejoin="round"/>
+            <path d="M50 8 C49 2 54 -1 59 0 C57 3 57 6 58 8 Z" fill="#3f6212" stroke="#0a0a0a" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M17 31 C14 15 30 5 55 5 C80 5 96 15 93 31 C81 25 68 28 55 28 C42 28 29 25 17 31 Z" fill="#ea580c" stroke="#0a0a0a" stroke-width="2.1" stroke-linejoin="round"/>
+            <path d="M32 8 C26 14 24 21 25 28 C35 25 44 27 55 27 C66 27 75 25 85 28 C86 21 84 14 78 8 C70 5 62 5 55 5 C47 5 39 5 32 8 Z" fill="#f97316"/>
+            <path d="M44 6 C40 12 39 20 40 27 C45 26 50 27 55 27 C60 27 65 26 70 27 C71 20 70 12 66 6 C62 5 58 5 55 5 C51 5 47 5 44 6 Z" fill="#ff8c1a"/>
+            <g fill="none" stroke="rgba(124,45,18,0.55)" stroke-width="1.5" stroke-linecap="round">
+              <path d="M32 8 C26 14 24 21 25 28"/>
+              <path d="M78 8 C84 14 86 21 85 28"/>
+              <path d="M44 6 C40 12 39 20 40 27"/>
+              <path d="M66 6 C70 12 71 20 70 27"/>
+            </g>
+            <ellipse cx="42" cy="11" rx="9" ry="3.4" fill="rgba(255,255,255,0.22)" transform="rotate(-14 42 11)"/>
+            <polygon points="29,22 39,11 48,21" fill="#160a02" stroke="#0a0a0a" stroke-width="0.8" stroke-linejoin="round"/>
+            <polygon points="81,22 71,11 62,21" fill="#160a02" stroke="#0a0a0a" stroke-width="0.8" stroke-linejoin="round"/>
+            <path d="M17 31 C29 25 42 28 55 28 C68 28 81 25 93 31 C92 35 88 36.5 82 35.5 C70 33.5 40 33.5 28 35.5 C22 36.5 18 35 17 31 Z" fill="#7c2d12" stroke="#0a0a0a" stroke-width="1.4" stroke-linejoin="round"/>
           </g>
         `
         : "";
@@ -930,42 +1194,52 @@
 
       return `
         <svg viewBox="${viewBox}" class="${svgCls}">
-          <!-- 雙腳 -->
-          <ellipse cx="42" cy="119" rx="10.5" ry="6.2" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="2.2"/>
-          <ellipse cx="68" cy="119" rx="10.5" ry="6.2" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="2.2"/>
-          <!-- 短褲與身體 -->
-          <path d="M32 84 L78 84 L74 114 L58 114 L55 103 L52 114 L36 114 Z" fill="${palette.dark}" stroke="#0a0a0a" stroke-width="2.2" stroke-linejoin="round"/>
+          <!-- 雙腳（霧面膚色、粗黑邊） -->
+          <ellipse cx="41" cy="120" rx="11" ry="6" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="2.6"/>
+          <ellipse cx="69" cy="120" rx="11" ry="6" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="2.6"/>
+          <!-- 深色短褲與上衣（小身體、大頭比例） -->
+          <path d="M33 82 L77 82 L75 114 L59 114 L55 104 L51 114 L35 114 Z" fill="${palette.dark}" stroke="#0a0a0a" stroke-width="2.6" stroke-linejoin="round"/>
+          <path d="M32 74 L78 74 L79 88 L31 88 Z" fill="${palette.dark}" stroke="#0a0a0a" stroke-width="2.6" stroke-linejoin="round"/>
           <!-- 頭部與五官群組 -->
           <g transform="translate(55 ${headOriginY}) scale(${headScale}) translate(-55 -50)">
-            <!-- 耳朵 -->
-            <ellipse cx="${earLeftX}" cy="52" rx="8.5" ry="11.5" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="2.0"/>
-            <ellipse cx="${earRightX}" cy="52" rx="8.5" ry="11.5" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="2.0"/>
-            <!-- 頭 -->
-            <ellipse cx="55" cy="52" rx="${headRx}" ry="${headRy}" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="2.3"/>
-            <!-- 頭髮 -->
-            <path d="M20 44 C19 16, 91 16, 90 44 C82 31, 70 30, 62 38 C53 29, 41 32, 33 41 C28 36, 23 39, 20 44 Z" fill="${palette.dark}" stroke="#0a0a0a" stroke-width="2.0" stroke-linejoin="round"/>
+            <!-- 小耳朵（半圓貼在頭兩側） -->
+            <ellipse cx="${earLeftX}" cy="54" rx="7" ry="9.5" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="2.4"/>
+            <ellipse cx="${earRightX}" cy="54" rx="7" ry="9.5" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="2.4"/>
+            <!-- 寬圓頭、下巴微平 -->
+            <path d="M55 13 C78 13 92 29 92 52 C92 74 76 88 55 88 C34 88 18 74 18 52 C18 29 32 13 55 13 Z" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="2.7" stroke-linejoin="round"/>
+            <!-- 深色髮蓋：覆蓋頭頂約四成、瀏海平順微彎 -->
+            <path d="M18 50 C15 24 32 11 55 11 C78 11 95 24 92 50 C88 39 78 34 67 37 C55 31 40 32 30 39 C24 42 19 46 18 50 Z" fill="${palette.dark}" stroke="#0a0a0a" stroke-width="2.4" stroke-linejoin="round"/>
             ${bigHeadMarkSvg}
-            <!-- 亂線眼（左） -->
-            <circle cx="39" cy="48" r="10.8" fill="#0d0d0d" fill-opacity="0.18" stroke="#0a0a0a" stroke-width="1.5"/>
-            <path d="M31 46 C36 39, 46 42, 43 52 C39 58, 30 51, 35 43 C42 38, 49 48, 39 56 C32 54, 34 41, 44 45" fill="none" stroke="#050505" stroke-width="1.3"/>
-            <!-- 亂線眼（右） -->
-            <circle cx="71" cy="48" r="10.8" fill="#0d0d0d" fill-opacity="0.18" stroke="#0a0a0a" stroke-width="1.5"/>
-            <path d="M63 46 C68 39, 78 42, 75 52 C71 58, 62 51, 67 43 C74 38, 81 48, 71 56 C64 54, 66 41, 76 45" fill="none" stroke="#050505" stroke-width="1.3"/>
-            <!-- 鼻子 -->
-            <ellipse cx="55" cy="56" rx="4.6" ry="3.3" fill="${palette.nose}" stroke="#0a0a0a" stroke-width="1.4"/>
-            <!-- 縫線嘴 -->
-            <path d="M36 72 Q55 62 74 72" fill="none" stroke="#0a0a0a" stroke-width="1.9" stroke-linecap="round"/>
-            <line x1="41" y1="66" x2="42" y2="75" stroke="#0a0a0a" stroke-width="1.5" stroke-linecap="round"/>
-            <line x1="48" y1="63" x2="49" y2="72" stroke="#0a0a0a" stroke-width="1.5" stroke-linecap="round"/>
-            <line x1="55" y1="62" x2="55" y2="71" stroke="#0a0a0a" stroke-width="1.5" stroke-linecap="round"/>
-            <line x1="62" y1="63" x2="61" y2="72" stroke="#0a0a0a" stroke-width="1.5" stroke-linecap="round"/>
-            <line x1="69" y1="66" x2="68" y2="75" stroke="#0a0a0a" stroke-width="1.5" stroke-linecap="round"/>
+            <!-- 亂線圓眼（左）：同心亂圈＋黑瞳，無眼白 -->
+            <g fill="none" stroke="#0a0a0a" stroke-linecap="round">
+              <circle cx="39" cy="52" r="8.6" stroke-width="2.1"/>
+              <path d="M32.5 49 Q35 44.5 40 45 Q46 45.5 45.5 51 Q45 57 39.5 57.5 Q34 57.5 33.5 52" stroke-width="1.7"/>
+              <path d="M35.5 50 Q38 47 41.5 48.5 Q44 50 42.5 53.5 Q40 56 37 54.5" stroke-width="1.5"/>
+            </g>
+            <circle cx="39.5" cy="51.5" r="2.6" fill="#0a0a0a"/>
+            <!-- 亂線圓眼（右） -->
+            <g fill="none" stroke="#0a0a0a" stroke-linecap="round">
+              <circle cx="71" cy="52" r="8.6" stroke-width="2.1"/>
+              <path d="M64.5 49 Q67 44.5 72 45 Q78 45.5 77.5 51 Q77 57 71.5 57.5 Q66 57.5 65.5 52" stroke-width="1.7"/>
+              <path d="M67.5 50 Q70 47 73.5 48.5 Q76 50 74.5 53.5 Q72 56 69 54.5" stroke-width="1.5"/>
+            </g>
+            <circle cx="71.5" cy="51.5" r="2.6" fill="#0a0a0a"/>
+            <!-- 小圓鼻（僅描邊） -->
+            <circle cx="55" cy="60" r="3.4" fill="${palette.nose}" stroke="#0a0a0a" stroke-width="1.8"/>
+            <!-- 鋸齒縫嘴：寬幅折線＋垂直縫線 -->
+            <path d="M32 74 L37 68 L42 74 L47 68 L52 74 L57 68 L62 74 L67 68 L72 74 L77 69" fill="none" stroke="#0a0a0a" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+            <g stroke="#0a0a0a" stroke-width="1.7" stroke-linecap="round">
+              <line x1="39.5" y1="66.5" x2="39.5" y2="75.5"/>
+              <line x1="49.5" y1="66.5" x2="49.5" y2="75.5"/>
+              <line x1="59.5" y1="66.5" x2="59.5" y2="75.5"/>
+              <line x1="69.5" y1="66.5" x2="69.5" y2="75.5"/>
+            </g>
             ${pumpkinHatSvg}
           </g>
-          <!-- 下垂雙手（左） -->
-          <path d="M33 80 C20 79, 13 86, 14 95 C15 98, 18 97, 19 93 C20 101, 25 103, 27 96 C29 103, 35 102, 36 94 C39 97, 44 94, 43 87 C42 81, 38 80, 33 80 Z" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="2.0" stroke-linejoin="round"/>
-          <!-- 下垂雙手（右） -->
-          <path d="M77 80 C90 79, 97 86, 96 95 C95 98, 92 97, 91 93 C90 101, 85 103, 83 96 C81 103, 75 102, 74 94 C71 97, 66 94, 67 87 C68 81, 72 80, 77 80 Z" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="2.0" stroke-linejoin="round"/>
+          <!-- 雙手前伸（左）：大手掌四指、壓在身體前方 -->
+          <path d="M36 78 C26 76 17 80 15 88 C14 93 18 95 20 91 C19 98 24 101 27 96 C27 103 33 104 35 98 C37 104 43 102 43 95 L44 86 C43 80 41 79 36 78 Z" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="2.5" stroke-linejoin="round"/>
+          <!-- 雙手前伸（右） -->
+          <path d="M74 78 C84 76 93 80 95 88 C96 93 92 95 90 91 C91 98 86 101 83 96 C83 103 77 104 75 98 C73 104 67 102 67 95 L66 86 C67 80 69 79 74 78 Z" fill="${palette.skin}" stroke="#0a0a0a" stroke-width="2.5" stroke-linejoin="round"/>
         </svg>
       `;
     }
@@ -1091,10 +1365,10 @@
     const TIMED4_CURVE_HISTORY_KEY = "shoot_zombie_curve_history_4lane";
     const HALLOWEEN_CURVE_HISTORY_KEY = "shoot_zombie_curve_history_halloween";
     const HALLOWEEN4_CURVE_HISTORY_KEY = "shoot_zombie_curve_history_halloween4";
-    const JUMP_DURATION_KEY = "shoot_zombie_jump_sec_v2";
+    const JUMP_DURATION_KEY = "shoot_zombie_jump_sec_v3";
     const HALLOWEEN_EXTRA_JUMP_KEY = "shoot_zombie_halloween_extra_jump_sec";
     const HALLOWEEN_COLOR_STEP_KEY = "shoot_zombie_halloween_color_step_v2";
-    const ZOMBIE_SCALE_3_KEY = "shoot_zombie_scale_pct_3_v3";
+    const ZOMBIE_SCALE_3_KEY = "shoot_zombie_scale_pct_3_v5";
     const ZOMBIE_SCALE_4_KEY = "shoot_zombie_scale_pct_4";
     const LIVE_COACH_KEY = "shoot_zombie_live_coach";
     const TARGET_SCORE_KEY = "shoot_zombie_target_score";
@@ -1121,8 +1395,19 @@
     let queue = [];
     let spawnedCount = 0;
     let missLock = false;
+    let bufferedLane = null; // 按錯鎖定期間記住最後一次按壓，解鎖瞬間立即執行，不吃按鍵
+    let nextTailZ = 900;
     let missLockTimerId = null;
-    let jumpingZombieEl = null;
+    let jumpingItem = null; // 正在彈跳的殭屍 item（彈跳作用在其內層 img）
+    let jumpAnim = null; // { startMs, durationMs, ampPx, peakScale }
+    // 連續滑動：打中時 offset += 1（隊列邏輯上已前進一格，畫面還停在舊位置），
+    // RAF 以臨界阻尼彈簧把 offset 連續收回 0。連打只是 offset 一直累加、
+    // 速度隨落後距離自然變快，永不中斷重啟，停打後自然滑到定位。
+    let queueAnimOffsetRows = 0;
+    let queueAnimVelRowsPerSec = 0; // 速度也連續：打中只加位移、不重置速度，連打成連續滑流
+    let queueAnimRafId = null;
+    let queueAnimLastMs = 0;
+    const QUEUE_ANIM_OMEGA = 34; // 臨界阻尼彈簧角頻率：單發約 180ms 定位、無過衝
     let missCount = 0;
     let totalMissWastedSec = 0;
     let practiceMissWastedSec = 0;
@@ -1131,11 +1416,11 @@
     let lastHitLane = null;
     let restartUnlockTimerId = null;
     let viewingPracticeStats = false;
-    let jumpDurationSec = readSafeNum(JUMP_DURATION_KEY, 0.5, 0.2, 1.5);
+    let jumpDurationSec = readSafeNum(JUMP_DURATION_KEY, 0.3, 0.2, 1.5);
     let halloweenExtraJumpSec = readSafeNum(HALLOWEEN_EXTRA_JUMP_KEY, 0.5, 0, 2.0);
     let colorChangeStep = readSafeNum("shoot_zombie_color_step", 50, 10, 100);
     let halloweenColorChangeStep = readSafeNum(HALLOWEEN_COLOR_STEP_KEY, 20, 10, 100);
-    let zombieScalePct3 = readSafeNum(ZOMBIE_SCALE_3_KEY, 85, 60, 130);
+    let zombieScalePct3 = readSafeNum(ZOMBIE_SCALE_3_KEY, 65, 60, 130);
     let zombieScalePct4 = readSafeNum(ZOMBIE_SCALE_4_KEY, 65, 60, 130);
     let demoCPS = readSafeNum("shoot_zombie_demo_cps", 5, 1, 15);
     let liveCoachEnabled = safeGetStorage(LIVE_COACH_KEY) === "1";
@@ -1145,6 +1430,7 @@
 
     // ---------- 幾何快取與 SVG 模板快取 ----------
     const zombieSvgTemplateCache = new Map();
+    const zombieImageCache = new Map(); // key -> { svgSrc, pngSrc, rasterizing }
     let cachedPlayfieldW = 380;
     let cachedPlayfieldH = 500;
     let cachedTopClipPx = 120;
@@ -1338,15 +1624,34 @@
     }
 
     // ---------- 歷史曲線讀寫 ----------
+    // 記憶體快取：檔案預覽／沙箱環境常擋 localStorage 或每個檔案分開存，
+    // 只靠 localStorage 會存了讀不回、五局疊圖永遠不出現。
+    // 快取保證同一頁面連打多局一定累積得到；localStorage 能用時照常持久化。
+    const curveHistoryCache = new Map();
+
+    function normalizeCurveHistory(parsed) {
+      if (!Array.isArray(parsed)) return [];
+      // 相容舊版紀錄：只留數字陣列、每局最多保留最近五局
+      return parsed
+        .filter((run) => Array.isArray(run))
+        .map((run) => run.map((v) => Math.max(0, Number(v) || 0)))
+        .slice(-MAX_CURVE_HISTORY);
+    }
+
     function loadCurveHistory(storageKey = CURVE_HISTORY_KEY) {
       if (!storageKey) return [];
+      let stored = [];
       try {
         const raw = safeGetStorage(storageKey);
-        const parsed = raw ? JSON.parse(raw) : [];
-        return Array.isArray(parsed) ? parsed : [];
+        stored = normalizeCurveHistory(raw ? JSON.parse(raw) : []);
       } catch {
-        return [];
+        stored = [];
       }
+      const cached = curveHistoryCache.get(storageKey) || [];
+      // 取較完整的一份：快取含本頁面剛打完的局，storage 含以前存的
+      const history = cached.length >= stored.length ? cached : stored;
+      curveHistoryCache.set(storageKey, history.map((run) => run.slice()));
+      return history.map((run) => run.slice());
     }
 
     function saveCurveToHistory(buckets, storageKey = CURVE_HISTORY_KEY, expectedLen = getModeDurationSec()) {
@@ -1356,6 +1661,7 @@
       while (history.length > MAX_CURVE_HISTORY) {
         history.shift();
       }
+      curveHistoryCache.set(storageKey, history.map((run) => run.slice()));
       safeSetStorage(storageKey, JSON.stringify(history));
     }
 
@@ -1508,9 +1814,11 @@
         resultChartPeakEl.textContent = `峰值 ${maxCur} /s`;
       }
       if (resultChartLegendEl) {
-        resultChartLegendEl.innerHTML = hasHistory
-          ? `<span class="text-[#e865ff]">■ 本局</span> <span class="text-[#fff176]/85 ml-1.5">― 歷史(${validRuns.length}局)</span>`
-          : `每秒 CPS (長按看數值)`;
+        resultChartLegendEl.innerHTML = validRuns.length > 1
+          ? `<span class="text-[#e865ff]">■ 本局</span> <span class="text-[#fff176]/85 ml-1.5">― 前${validRuns.length - 1}局對比</span>`
+          : hasHistory
+            ? `<span class="text-[#e865ff]">■ 本局</span> <span class="text-white/60 ml-1.5">下一局起顯示歷史對比</span>`
+            : `每秒 CPS (長按看數值)`;
       }
       if (resultChartReadoutEl) {
         const hasMiss = Array.isArray(missArr) && missArr.some((v) => Number(v) > 0);
@@ -1774,18 +2082,19 @@
     function createShootButtonSVG() {
       return `
         <svg viewBox="0 0 120 124" class="w-full h-full">
-          <circle cx="60" cy="65" r="52" fill="rgba(0,0,0,0.45)"/>
-          <circle cx="60" cy="60" r="52" fill="rgba(18,8,24,0.86)" stroke="#000" stroke-width="6"/>
-          <circle cx="60" cy="60" r="46" fill="none" stroke="#e865ff" stroke-width="6"/>
-          <circle cx="60" cy="60" r="39" fill="none" stroke="#9d17b5" stroke-width="2"/>
-          <!-- 十字準星線 -->
-          <line x1="60" y1="6" x2="60" y2="26" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
-          <line x1="60" y1="94" x2="60" y2="114" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
-          <line x1="6" y1="60" x2="26" y2="60" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
-          <line x1="94" y1="60" x2="114" y2="60" stroke="#f5a6ff" stroke-width="5" stroke-linecap="round"/>
-          <!-- 白色左輪手槍剪影 -->
-          <path d="M32 45 L88 41 L88 47 L69 49 L68 57 L58 58 L54 68 L41 68 L45 55 L32 54 Z" fill="#ffffff"/>
-          <text x="60" y="79" text-anchor="middle" font-size="31" class="shoot-text">shoot</text>
+          <circle cx="60" cy="66" r="53" fill="rgba(0,0,0,0.5)"/>
+          <circle cx="60" cy="60" r="53" fill="#050505" stroke="#000" stroke-width="5"/>
+          <circle cx="60" cy="60" r="47" fill="none" stroke="#cd0aff" stroke-width="9"/>
+          <circle cx="60" cy="60" r="41" fill="none" stroke="#7a0a9e" stroke-width="2"/>
+          <line x1="60" y1="2" x2="60" y2="16" stroke="#cd0aff" stroke-width="6" stroke-linecap="round"/>
+          <line x1="60" y1="104" x2="60" y2="118" stroke="#cd0aff" stroke-width="6" stroke-linecap="round"/>
+          <line x1="2" y1="60" x2="16" y2="60" stroke="#cd0aff" stroke-width="6" stroke-linecap="round"/>
+          <line x1="104" y1="60" x2="118" y2="60" stroke="#cd0aff" stroke-width="6" stroke-linecap="round"/>
+          <!-- 白色左輪手槍剪影：長槍管＋彈巢＋斜握把 -->
+          <path d="M24 40 L94 35 L94 42 L76 44 L75 50 L64 51 L58 66 L42 66 L47 51 L34 50 L24 48 Z" fill="#ffffff" stroke="#000" stroke-width="2" stroke-linejoin="round"/>
+          <circle cx="62" cy="46" r="6.5" fill="#ffffff" stroke="#000" stroke-width="2"/>
+          <path d="M86 35 L90 30 L94 30 L94 35 Z" fill="#ffffff" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/>
+          <text x="60" y="88" text-anchor="middle" font-size="33" class="shoot-text">shoot</text>
         </svg>
       `;
     }
@@ -2059,31 +2368,88 @@
       }
     }
 
-    // ---------- 快取 SVG 模板（啟動時解析一次，生成新殭屍直接 cloneNode，零解碼與零 GC） ----------
-    function getZombieSvgTemplate(palette, hasPumpkinHat, isBigHead) {
+    // ---------- 殭屍圖片快取：SVG 預先轉成 PNG 點陣圖，移動時只搬圖、不重繪向量 ----------
+    // 先以 SVG data URL 立即顯示（瀏覽器解碼快取共用），背景再以 4x 解析度
+    // 點陣化成 PNG 後換上，確保高 DPI 清晰且移動零向量重繪。
+    function getZombieImageEntry(palette, hasPumpkinHat, isBigHead) {
       const key = `${palette.skin}|${hasPumpkinHat ? 1 : 0}|${isBigHead ? 1 : 0}`;
-      let tpl = zombieSvgTemplateCache.get(key);
-      if (!tpl) {
-        const holder = document.createElement("div");
-        holder.innerHTML = createZombieSVG(palette, { hasPumpkinHat, isBigHead, paddedBox: true }).trim();
-        tpl = holder.firstElementChild;
-        if (tpl) {
-          tpl.setAttribute("aria-hidden", "true");
-          tpl.style.display = "block";
-          tpl.style.width = "100%";
-          tpl.style.height = "100%";
-          zombieSvgTemplateCache.set(key, tpl);
-        }
+      let entry = zombieImageCache.get(key);
+      if (!entry) {
+        const svg = createZombieSVG(palette, { hasPumpkinHat, isBigHead, paddedBox: true })
+          .trim()
+          .replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="276" height="312" ');
+        entry = {
+          key,
+          svgSrc: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg),
+          pngSrc: null,
+          rasterizing: false
+        };
+        zombieImageCache.set(key, entry);
+        rasterizeZombieImage(entry);
       }
-      return tpl;
+      return entry;
+    }
+
+    function rasterizeZombieImage(entry) {
+      if (entry.pngSrc || entry.rasterizing) return;
+      entry.rasterizing = true;
+      try {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const canvas = document.createElement("canvas");
+            canvas.width = 276;  // viewBox 138x156 的 2x：顯示寬約110px已足夠，貼圖/解碼負擔減半以上
+            canvas.height = 312;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            entry.pngSrc = canvas.toDataURL("image/png");
+            // 預解碼並保留 Image，避免連打換圖時才解碼/被回收
+            const keep = new Image();
+            keep.src = entry.pngSrc;
+            if (keep.decode) keep.decode().catch(() => {});
+            entry.keepImg = keep;
+            // 遊戲進行中不換圖（避免中途解碼卡頓），下次回收到隊尾時自然換上
+            if (zombieLayerEl && state !== "playing") {
+              zombieLayerEl.querySelectorAll(`img[data-zombie-key="${entry.key}"]`).forEach((node) => {
+                if (node.src !== entry.pngSrc) node.src = entry.pngSrc;
+              });
+            }
+          } catch {
+            // 點陣化失敗就保留 SVG data URL，一樣可玩
+          }
+          entry.rasterizing = false;
+        };
+        img.onerror = () => { entry.rasterizing = false; };
+        img.src = entry.svgSrc;
+      } catch {
+        entry.rasterizing = false;
+      }
+    }
+
+    // 把節點內的 img 換成指定殭屍的圖（同款不重設 src，避免重解碼）
+    function setZombieNodeImage(el, item) {
+      const entry = getZombieImageEntry(item.palette, item.hasPumpkinHat, item.isBigHead);
+      let img = el.firstElementChild;
+      if (!img || img.tagName !== "IMG") {
+        el.innerHTML = "";
+        img = document.createElement("img");
+        img.alt = "";
+        img.draggable = false;
+        img.setAttribute("aria-hidden", "true");
+        el.appendChild(img);
+      }
+      if (img.dataset.zombieKey !== entry.key) {
+        img.dataset.zombieKey = entry.key;
+        img.src = entry.pngSrc || entry.svgSrc;
+      }
     }
 
     function prewarmZombieSprites(includeHalloween = false) {
       ZOMBIE_PALETTES.forEach((palette) => {
-        getZombieSvgTemplate(palette, false, false);
+        getZombieImageEntry(palette, false, false);
         if (includeHalloween) {
-          getZombieSvgTemplate(palette, true, false);
-          getZombieSvgTemplate(palette, false, true);
+          getZombieImageEntry(palette, true, false);
+          getZombieImageEntry(palette, false, true);
         }
       });
     }
@@ -2115,8 +2481,8 @@
       cachedImgBoxH = Math.round(156 * unitPx);
       cachedImgFootOffset = Math.round(8 * unitPx);
 
-      const neededRows = Math.ceil((cachedPlayfieldH + cachedTopClipPx + 24) / cachedStepPx) + 1;
-      visiblePoolSize = Math.max(6, Math.min(20, neededRows));
+      const neededRows = Math.ceil(cachedPlayfieldH / cachedStepPx) + 2;
+      visiblePoolSize = Math.max(6, Math.min(14, neededRows));
     }
 
     function getRowBottomPx(rowIndex) {
@@ -2124,7 +2490,87 @@
     }
 
     function getRowTranslateY(rowIndex) {
-      return -Math.round(4 + rowIndex * cachedStepPx - cachedImgFootOffset);
+      // 不取整：RAF 連續位移需要次像素平滑
+      return -(4 + rowIndex * cachedStepPx - cachedImgFootOffset);
+    }
+
+    // 把目前 offset 套到整條隊列（外層 transform 只負責隊列位移）
+    function applyQueueTransforms() {
+      for (let i = 0; i < queue.length; i++) {
+        const el = queue[i].el;
+        if (el) {
+          el.style.transform = `translate3d(-50%, ${getRowTranslateY(i + queueAnimOffsetRows)}px, 0)`;
+        }
+      }
+    }
+
+    function stopQueueAnim() {
+      if (queueAnimRafId) cancelAnimationFrame(queueAnimRafId);
+      queueAnimRafId = null;
+      queueAnimOffsetRows = 0;
+      queueAnimVelRowsPerSec = 0;
+      jumpAnim = null;
+      if (jumpingItem && jumpingItem.el) {
+        const img = jumpingItem.el.firstElementChild;
+        if (img) img.style.transform = "";
+      }
+      jumpingItem = null;
+    }
+
+    // 單一 RAF 迴圈同時驅動隊列滑動與彈跳；兩者都結束就停，不常駐耗電
+    function queueAnimFrame(nowMs) {
+      queueAnimRafId = null;
+      const dtMs = Math.min(50, Math.max(0, nowMs - queueAnimLastMs));
+      queueAnimLastMs = nowMs;
+      let active = false;
+
+      if (queueAnimOffsetRows > 0.0005 || Math.abs(queueAnimVelRowsPerSec) > 0.001) {
+        // 臨界阻尼彈簧（半隱式積分、切小步避免低幀率不穩）：
+        // 位置與速度都連續，連打時只是目標一直前進，畫面滑成一條流
+        let remainSec = dtMs / 1000;
+        while (remainSec > 0) {
+          const h = Math.min(remainSec, 1 / 240);
+          const accel = -QUEUE_ANIM_OMEGA * QUEUE_ANIM_OMEGA * queueAnimOffsetRows
+            - 2 * QUEUE_ANIM_OMEGA * queueAnimVelRowsPerSec;
+          queueAnimVelRowsPerSec += accel * h;
+          queueAnimOffsetRows += queueAnimVelRowsPerSec * h;
+          remainSec -= h;
+        }
+        if (queueAnimOffsetRows <= 0.0005 && Math.abs(queueAnimVelRowsPerSec) <= 0.01) {
+          queueAnimOffsetRows = 0;
+          queueAnimVelRowsPerSec = 0;
+        }
+        applyQueueTransforms();
+        active = queueAnimOffsetRows > 0 || queueAnimVelRowsPerSec !== 0;
+      }
+
+      if (jumpAnim && jumpingItem && jumpingItem.el) {
+        const img = jumpingItem.el.firstElementChild;
+        const p = (nowMs - jumpAnim.startMs) / jumpAnim.durationMs;
+        if (p >= 1) {
+          if (img) img.style.transform = "";
+          jumpAnim = null;
+          jumpingItem = null;
+        } else {
+          // 拋物線：起跳快、頂點停頓感自然、落下加速、落地速度不抖
+          const lift = 4 * p * (1 - p);
+          const scale = 1 + (jumpAnim.peakScale - 1) * Math.sin(Math.PI * p);
+          if (img) {
+            img.style.transform = `translate3d(0, ${(-jumpAnim.ampPx * lift).toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
+          }
+          active = true;
+        }
+      } else {
+        jumpAnim = null;
+      }
+
+      if (active) queueAnimRafId = requestAnimationFrame(queueAnimFrame);
+    }
+
+    function startQueueAnim() {
+      if (queueAnimRafId) return;
+      queueAnimLastMs = performance.now();
+      queueAnimRafId = requestAnimationFrame(queueAnimFrame);
     }
 
     function createZombieNode(item, rowIndex, laneCenters = getLaneCenters()) {
@@ -2134,25 +2580,14 @@
       el.style.width = `${cachedImgBoxW}px`;
       el.style.height = `${cachedImgBoxH}px`;
       el.style.transform = `translate3d(-50%, ${getRowTranslateY(rowIndex)}px, 0)`;
-      const tpl = getZombieSvgTemplate(item.palette, item.hasPumpkinHat, item.isBigHead);
-      if (tpl) {
-        el.appendChild(tpl.cloneNode(true));
-      }
+      el.style.zIndex = String(1000 - rowIndex);
+      setZombieNodeImage(el, item);
       item.el = el;
       return el;
     }
 
     function disableZombieAnimBriefly() {
-      if (!zombieLayerEl) return;
-      if (layoutAnimTimerId) {
-        clearTimeout(layoutAnimTimerId);
-        layoutAnimTimerId = null;
-      }
-      zombieLayerEl.classList.add("zombie-no-anim");
-      layoutAnimTimerId = setTimeout(() => {
-        layoutAnimTimerId = null;
-        if (zombieLayerEl) zombieLayerEl.classList.remove("zombie-no-anim");
-      }, 34);
+      // RAF 連續動畫不需要暫停 transition；版面重排時直接以目前 offset 定位即可
     }
 
     function layoutZombieQueue() {
@@ -2170,18 +2605,15 @@
         queue.push(nextItem);
       }
 
+      nextTailZ = Math.min(nextTailZ, 1000 - queue.length);
       for (let i = 0; i < queue.length; i++) {
         const item = queue[i];
         const el = item.el;
         if (!el) continue;
-        const ty = getRowTranslateY(i);
         el.style.left = laneCenters[item.lane] || laneCenters[0];
         el.style.width = wStr;
         el.style.height = hStr;
-        el.style.transform = `translate3d(-50%, ${ty}px, 0)`;
-        if (el === jumpingZombieEl) {
-          el.style.setProperty("--base-y", `${ty}px`);
-        }
+        el.style.transform = `translate3d(-50%, ${getRowTranslateY(i + queueAnimOffsetRows)}px, 0)`;
       }
     }
 
@@ -2207,6 +2639,7 @@
 
     function initQueue() {
       if (!zombieLayerEl) return;
+      stopQueueAnim();
       spawnedCount = 0;
       updateZombieMetrics();
       disableZombieAnimBriefly();
@@ -2225,6 +2658,7 @@
         frag.appendChild(createZombieNode(queue[i], i, laneCenters));
       }
       zombieLayerEl.appendChild(frag);
+      nextTailZ = 1000 - queue.length;
     }
 
     function applyDemoCPS(cps) {
@@ -2335,11 +2769,14 @@
         clearTimeout(missLockTimerId);
         missLockTimerId = null;
       }
-      if (jumpingZombieEl) {
-        jumpingZombieEl.classList.remove("zombie-miss-jump");
-        jumpingZombieEl = null;
+      jumpAnim = null;
+      if (jumpingItem && jumpingItem.el) {
+        const img = jumpingItem.el.firstElementChild;
+        if (img) img.style.transform = "";
       }
+      jumpingItem = null;
       missLock = false;
+      bufferedLane = null;
     }
 
     function clearCountdown() {
@@ -2690,8 +3127,14 @@
       if (resultOverlay) resultOverlay.classList.remove("hidden");
     }
 
-    function handleShoot(lane, fromDemo = false) {
-      if (state !== "playing" || missLock) return;
+    function handleShoot(lane, fromDemo = false, fromBuffer = false) {
+      if (state !== "playing") return;
+      if (missLock) {
+        // 鎖定期間的按壓不丟棄：記住最後一次，解鎖瞬間立刻執行，
+        // 不用等彈跳結束再重按一次（原本按壓被吃掉是延遲感主因）
+        if (!fromDemo && lane >= 0 && lane < getLaneCount()) bufferedLane = lane;
+        return;
+      }
       if (gameMode === "demo" && !fromDemo) return;
       if (lane < 0 || lane >= getLaneCount() || queue.length === 0) return;
 
@@ -2716,33 +3159,36 @@
         hitTimestamps.push(now);
         updateHUD();
 
-        if (zombieLayerEl && zombieLayerEl.classList.contains("zombie-no-anim")) {
-          if (layoutAnimTimerId) {
-            clearTimeout(layoutAnimTimerId);
-            layoutAnimTimerId = null;
-          }
-          zombieLayerEl.classList.remove("zombie-no-anim");
-        }
-
-        if (frontItem.el) {
-          frontItem.el.remove();
-          frontItem.el = null;
-        }
+        // 節點回收重用：最前面那隻的節點直接搬到隊尾當新殭屍，
+        // 不刪除/新建 DOM、不 clone SVG；insertBefore 第一個子節點維持
+        // 原本的 z 順序（隊尾在最底層、row 0 在最前排）
+        const recycledEl = frontItem.el;
+        frontItem.el = null;
         queue.shift();
 
         if (zombieLayerEl) {
           const nextItem = fillNextZombieData({ id: 0, lane: 0, palette: ZOMBIE_PALETTES[0], hasPumpkinHat: false, isBigHead: false, el: null });
-          const newEl = createZombieNode(nextItem, queue.length, getLaneCenters());
-          zombieLayerEl.prepend(newEl);
+          const laneCenters = getLaneCenters();
+          if (recycledEl) {
+            // 不搬 DOM、不切 class（避免整層重排與 Tailwind CDN 的 MutationObserver 掃描）：
+            // 只改 z-index 沉到隊尾、瞬移 transform，下一幀恢復 transition
+            nextItem.el = recycledEl;
+            const newLeft = laneCenters[nextItem.lane] || laneCenters[0];
+            if (recycledEl.style.left !== newLeft) recycledEl.style.left = newLeft;
+            recycledEl.style.zIndex = String(nextTailZ--);
+            setZombieNodeImage(recycledEl, nextItem);
+          } else {
+            const newEl = createZombieNode(nextItem, queue.length, laneCenters);
+            zombieLayerEl.prepend(newEl);
+          }
           queue.push(nextItem);
         }
 
-        for (let i = 0; i < queue.length - 1; i++) {
-          const el = queue[i].el;
-          if (el) {
-            el.style.transform = `translate3d(-50%, ${getRowTranslateY(i)}px, 0)`;
-          }
-        }
+        // 邏輯隊列已前進一格；畫面位置先維持原樣（offset +1），
+        // 再由 RAF 連續滑回定位。連打時 offset 累加、速度自然跟上，不頓挫。
+        queueAnimOffsetRows += 1;
+        applyQueueTransforms();
+        startQueueAnim();
         updateCPS();
       } else {
         playMissSound();
@@ -2750,7 +3196,7 @@
         combo = 0;
 
         const isBigHeadMiss = isHalloweenMode() && Boolean(frontItem.isBigHead);
-        const activeJumpSec = isBigHeadMiss ? (jumpDurationSec + halloweenExtraJumpSec) : jumpDurationSec;
+        const activeJumpSec = fromBuffer ? 0 : (isBigHeadMiss ? (jumpDurationSec + halloweenExtraJumpSec) : jumpDurationSec); // 緩衝按壓按錯不彈跳、不扣跳動時間
         const jumpAmpPx = isBigHeadMiss ? BIG_HEAD_JUMP_AMP_PX : NORMAL_JUMP_AMP_PX;
         const jumpPeakScale = isBigHeadMiss ? BIG_HEAD_JUMP_PEAK_SCALE : NORMAL_JUMP_PEAK_SCALE;
 
@@ -2814,24 +3260,33 @@
           });
         }
 
-        if (!missLock && frontItem.el) {
+        if (!fromBuffer && !missLock && frontItem.el) {
           missLock = true;
-          jumpingZombieEl = frontItem.el;
-          jumpingZombieEl.style.setProperty("--base-y", `${getRowTranslateY(0)}px`);
-          jumpingZombieEl.style.setProperty("--jump-duration", `${activeJumpSec}s`);
-          jumpingZombieEl.style.setProperty("--jump-amp", `${jumpAmpPx}px`);
-          jumpingZombieEl.style.setProperty("--jump-peak-scale", String(jumpPeakScale));
-          jumpingZombieEl.classList.remove("zombie-miss-jump");
-          void jumpingZombieEl.offsetWidth;
-          jumpingZombieEl.classList.add("zombie-miss-jump");
+          jumpingItem = frontItem;
+          jumpAnim = {
+            startMs: performance.now(),
+            durationMs: Math.round(activeJumpSec * 1000),
+            ampPx: jumpAmpPx,
+            peakScale: jumpPeakScale
+          };
+          startQueueAnim();
           missLockTimerId = setTimeout(() => {
-            if (jumpingZombieEl) {
-              jumpingZombieEl.classList.remove("zombie-miss-jump");
-              jumpingZombieEl = null;
+            jumpAnim = null;
+            if (jumpingItem && jumpingItem.el) {
+              const img = jumpingItem.el.firstElementChild;
+              if (img) img.style.transform = "";
             }
+            jumpingItem = null;
             missLock = false;
             missLockTimerId = null;
-          }, Math.round(activeJumpSec * 1000) + 20);
+            if (bufferedLane !== null && state === "playing") {
+              const laneToFire = bufferedLane;
+              bufferedLane = null;
+              handleShoot(laneToFire, false, true); // 緩衝按壓只執行一次；若又按錯只計失誤、不再連跳第二次
+            } else {
+              bufferedLane = null;
+            }
+          }, Math.round(activeJumpSec * 1000));
         }
       }
     }
@@ -2919,6 +3374,7 @@
         safeRemoveStorage(TIMED4_CURVE_HISTORY_KEY);
         safeRemoveStorage(HALLOWEEN_CURVE_HISTORY_KEY);
         safeRemoveStorage(HALLOWEEN4_CURVE_HISTORY_KEY);
+        curveHistoryCache.clear();
         safeRemoveStorage(MAX_CPS_KEY);
         historyMaxCPS = 0;
         historyMaxCpsDirty = false;
