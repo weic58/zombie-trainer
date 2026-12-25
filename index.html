@@ -8,7 +8,294 @@
   <link rel="apple-touch-icon" href="icon.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Zombie Trainer" />
-  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 內嵌 utility CSS（原 Tailwind Play CDN 產生之等效樣式，僅含本檔用到的 class）：
+     拿掉 CDN runtime 與其 MutationObserver，遊戲中 DOM 變動不再觸發全文件掃描/即時編譯 -->
+  <style id="utility-css">
+*,::before,::after{box-sizing:border-box;border:0 solid #e5e7eb}
+button,input{font:inherit;color:inherit}
+button{background:transparent;cursor:pointer;padding:0}
+input{margin:0}
+a{color:inherit;text-decoration:inherit}
+img,svg{display:block;vertical-align:middle}
+img{max-width:100%;height:auto}
+.-mt-1\.5{margin-top:-0.375rem}
+.-top-9{top:-2.25rem}
+.-translate-x-1\/2{transform:translateX(-50%)}
+.-translate-y-1\/2{transform:translateY(-50%)}
+.absolute{position:absolute}
+.accent-\[\#60a5fa\]{accent-color:#60a5fa}
+.accent-\[\#c77dff\]{accent-color:#c77dff}
+.accent-\[\#e865ff\]{accent-color:#e865ff}
+.accent-\[\#f97316\]{accent-color:#f97316}
+.active\:scale-90:active{transform:scale(0.9)}
+.active\:scale-95:active{transform:scale(0.95)}
+.backdrop-blur-sm{backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.bg-\[\#102e54\]\/70{background-color:rgba(16,46,84,0.7)}
+.bg-\[\#113d20\]\/65{background-color:rgba(17,61,32,0.65)}
+.bg-\[\#172554\]{background-color:#172554}
+.bg-\[\#1b1815\]{background-color:#1b1815}
+.bg-\[\#1b1815\]\/90{background-color:rgba(27,24,21,0.9)}
+.bg-\[\#1b1815\]\/95{background-color:rgba(27,24,21,0.95)}
+.bg-\[\#1f2937\]{background-color:#1f2937}
+.bg-\[\#1f7a38\]{background-color:#1f7a38}
+.bg-\[\#1f7a38\]\/35{background-color:rgba(31,122,56,0.35)}
+.bg-\[\#231d0c\]{background-color:#231d0c}
+.bg-\[\#231d0c\]\/95{background-color:rgba(35,29,12,0.95)}
+.bg-\[\#2b2620\]{background-color:#2b2620}
+.bg-\[\#2e1065\]{background-color:#2e1065}
+.bg-\[\#2e1065\]\/55{background-color:rgba(46,16,101,0.55)}
+.bg-\[\#2e2502\]{background-color:#2e2502}
+.bg-\[\#3a2f06\]\/70{background-color:rgba(58,47,6,0.7)}
+.bg-\[\#3b1124\]{background-color:#3b1124}
+.bg-\[\#3b1c1c\]{background-color:#3b1c1c}
+.bg-\[\#431407\]{background-color:#431407}
+.bg-\[\#4c1d95\]{background-color:#4c1d95}
+.bg-\[\#5c1111\]\/70{background-color:rgba(92,17,17,0.7)}
+.bg-\[\#6ee787\]{background-color:#6ee787}
+.bg-\[\#a82424\]\/45{background-color:rgba(168,36,36,0.45)}
+.bg-\[\#a855f7\]\/25{background-color:rgba(168,85,247,0.25)}
+.bg-\[\#e865ff\]{background-color:#e865ff}
+.bg-\[\#ef4444\]\/25{background-color:rgba(239,68,68,0.25)}
+.bg-\[\#f59e0b\]\/25{background-color:rgba(245,158,11,0.25)}
+.bg-\[\#f97316\]\/25{background-color:rgba(249,115,22,0.25)}
+.bg-\[\#ff4d4f\]\/55{background-color:rgba(255,77,79,0.55)}
+.bg-black\/35{background-color:rgba(0,0,0,0.35)}
+.bg-black\/60{background-color:rgba(0,0,0,0.6)}
+.bg-black\/65{background-color:rgba(0,0,0,0.65)}
+.bg-black\/75{background-color:rgba(0,0,0,0.75)}
+.bg-black\/90{background-color:rgba(0,0,0,0.9)}
+.bg-gradient-to-b{background-image:linear-gradient(to bottom,var(--tw-from),var(--tw-via,var(--tw-from)),var(--tw-to))}
+.bg-white{background-color:white}
+.border{border-width:1px}
+.border-2{border-width:2px}
+.border-\[\#2b2205\]{border-color:#2b2205}
+.border-\[\#60a5fa\]\/60{border-color:rgba(96,165,250,0.6)}
+.border-\[\#6ee787\]{border-color:#6ee787}
+.border-\[\#6ee787\]\/55{border-color:rgba(110,231,135,0.55)}
+.border-\[\#8a6a3a\]{border-color:#8a6a3a}
+.border-\[\#8b5a2b\]{border-color:#8b5a2b}
+.border-\[\#8b5a2b\]\/60{border-color:rgba(139,90,43,0.6)}
+.border-\[\#8b5a2b\]\/65{border-color:rgba(139,90,43,0.65)}
+.border-\[\#8b5a2b\]\/70{border-color:rgba(139,90,43,0.7)}
+.border-\[\#8b5a2b\]\/80{border-color:rgba(139,90,43,0.8)}
+.border-\[\#c084fc\]\/50{border-color:rgba(192,132,252,0.5)}
+.border-\[\#c77dff\]\/55{border-color:rgba(199,125,255,0.55)}
+.border-\[\#c77dff\]\/60{border-color:rgba(199,125,255,0.6)}
+.border-\[\#f59e0b\]\/50{border-color:rgba(245,158,11,0.5)}
+.border-\[\#fb923c\]\/55{border-color:rgba(251,146,60,0.55)}
+.border-\[\#ff6b6b\]{border-color:#ff6b6b}
+.border-\[\#ff6b6b\]\/50{border-color:rgba(255,107,107,0.5)}
+.border-\[\#ff6b6b\]\/60{border-color:rgba(255,107,107,0.6)}
+.border-\[\#ff6b6b\]\/70{border-color:rgba(255,107,107,0.7)}
+.border-\[2px\]{border-width:2px}
+.border-\[3px\]{border-width:3px}
+.border-\[4px\]{border-width:4px}
+.border-black{border-color:black}
+.border-l{border-left-width:1px}
+.border-white\/10{border-color:rgba(255,255,255,0.1)}
+.border-white\/20{border-color:rgba(255,255,255,0.2)}
+.border-white\/25{border-color:rgba(255,255,255,0.25)}
+.border-white\/30{border-color:rgba(255,255,255,0.3)}
+.border-x{border-left-width:1px;border-right-width:1px}
+.bottom-0{bottom:0}
+.col-span-2{grid-column:span 2/span 2}
+.cursor-crosshair{cursor:crosshair}
+.cursor-pointer{cursor:pointer}
+.drop-shadow{filter:drop-shadow(0 1px 2px rgba(0,0,0,0.1)) drop-shadow(0 1px 1px rgba(0,0,0,0.06))}
+.drop-shadow-\[0_2px_0_\#000\]{filter:drop-shadow(0 2px 0 #000)}
+.drop-shadow-\[0_3px_0_rgba\(0\,0\,0\,0\.7\)\]{filter:drop-shadow(0 3px 0 rgba(0,0,0,0.7))}
+.drop-shadow-\[0_5px_0_\#1a0833\]{filter:drop-shadow(0 5px 0 #1a0833)}
+.duration-150{transition-duration:150ms}
+.flex{display:flex}
+.flex-1{flex:1 1 0%}
+.flex-col{flex-direction:column}
+.flex-wrap{flex-wrap:wrap}
+.focus\:border-\[\#e865ff\]:focus{border-color:#e865ff}
+.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}
+.font-black{font-weight:900}
+.font-bold{font-weight:700}
+.from-\[\#22c55e\]{--tw-from:#22c55e}
+.from-\[\#6b21a8\]{--tw-from:#6b21a8}
+.from-\[\#e865ff\]{--tw-from:#e865ff}
+.gap-0\.5{gap:0.125rem}
+.gap-1{gap:0.25rem}
+.gap-1\.5{gap:0.375rem}
+.gap-2{gap:0.5rem}
+.gap-2\.5{gap:0.625rem}
+.gap-3{gap:0.75rem}
+.gap-3\.5{gap:0.875rem}
+.grid{display:grid}
+.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.h-11{height:2.75rem}
+.h-12{height:3rem}
+.h-14{height:3.5rem}
+.h-24{height:6rem}
+.h-4{height:1rem}
+.h-44{height:11rem}
+.h-5{height:1.25rem}
+.h-52{height:13rem}
+.h-6{height:1.5rem}
+.h-8{height:2rem}
+.h-\[100dvh\]{height:100dvh}
+.h-full{height:100%}
+.hidden{display:none}
+.inline-flex{display:inline-flex}
+.inset-0{inset:0}
+.items-baseline{align-items:baseline}
+.items-center{align-items:center}
+.items-start{align-items:flex-start}
+.justify-between{justify-content:space-between}
+.justify-center{justify-content:center}
+.leading-none{line-height:1}
+.leading-relaxed{line-height:1.625}
+.leading-snug{line-height:1.375}
+.leading-tight{line-height:1.25}
+.left-0{left:0}
+.left-1\/2{left:50%}
+.max-h-56{max-height:14rem}
+.max-w-\[300px\]{max-width:300px}
+.max-w-\[310px\]{max-width:310px}
+.max-w-\[320px\]{max-width:320px}
+.max-w-\[340px\]{max-width:340px}
+.max-w-\[460px\]{max-width:460px}
+.mb-1{margin-bottom:0.25rem}
+.min-h-0{min-height:0}
+.min-w-0{min-width:0}
+.min-w-\[96px\]{min-width:96px}
+.ml-1\.5{margin-left:0.375rem}
+.mt-0\.5{margin-top:0.125rem}
+.mt-1{margin-top:0.25rem}
+.my-auto{margin-top:auto;margin-bottom:auto}
+.opacity-50{opacity:0.5}
+.overflow-hidden{overflow:hidden}
+.overflow-visible{overflow:visible}
+.overflow-y-auto{overflow-y:auto}
+.p-1{padding:0.25rem}
+.p-2{padding:0.5rem}
+.p-2\.5{padding:0.625rem}
+.p-4{padding:1rem}
+.p-5{padding:1.25rem}
+.p-6{padding:1.5rem}
+.pb-2{padding-bottom:0.5rem}
+.pl-2{padding-left:0.5rem}
+.place-items-center{place-items:center}
+.placeholder\:text-white\/35::placeholder{color:rgba(255,255,255,0.35)}
+.pointer-events-none{pointer-events:none}
+.pr-0\.5{padding-right:0.125rem}
+.pr-14{padding-right:3.5rem}
+.pt-1{padding-top:0.25rem}
+.pt-2{padding-top:0.5rem}
+.pt-5{padding-top:1.25rem}
+.px-0\.5{padding-left:0.125rem;padding-right:0.125rem}
+.px-1{padding-left:0.25rem;padding-right:0.25rem}
+.px-1\.5{padding-left:0.375rem;padding-right:0.375rem}
+.px-2{padding-left:0.5rem;padding-right:0.5rem}
+.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}
+.px-3{padding-left:0.75rem;padding-right:0.75rem}
+.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}
+.px-4{padding-left:1rem;padding-right:1rem}
+.px-5{padding-left:1.25rem;padding-right:1.25rem}
+.px-6{padding-left:1.5rem;padding-right:1.5rem}
+.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}
+.py-1{padding-top:0.25rem;padding-bottom:0.25rem}
+.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}
+.py-2{padding-top:0.5rem;padding-bottom:0.5rem}
+.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}
+.py-3{padding-top:0.75rem;padding-bottom:0.75rem}
+.py-4{padding-top:1rem;padding-bottom:1rem}
+.py-6{padding-top:1.5rem;padding-bottom:1.5rem}
+.relative{position:relative}
+.right-0{right:0}
+.right-2{right:0.5rem}
+.rounded{border-radius:0.25rem}
+.rounded-2xl{border-radius:1rem}
+.rounded-b-2xl{border-bottom-left-radius:1rem;border-bottom-right-radius:1rem}
+.rounded-bl{border-bottom-left-radius:0.25rem}
+.rounded-full{border-radius:9999px}
+.rounded-lg{border-radius:0.5rem}
+.rounded-md{border-radius:0.375rem}
+.rounded-t-\[999px\]{border-top-left-radius:999px;border-top-right-radius:999px}
+.rounded-xl{border-radius:0.75rem}
+.shadow{box-shadow:0 1px 3px 0 rgba(0,0,0,0.1),0 1px 2px -1px rgba(0,0,0,0.1)}
+.shadow-2xl{box-shadow:0 25px 50px -12px rgba(0,0,0,0.25)}
+.shadow-\[0_12px_24px_rgba\(0\,0\,0\,0\.65\)\]{box-shadow:0 12px 24px rgba(0,0,0,0.65)}
+.shadow-lg{box-shadow:0 10px 15px -3px rgba(0,0,0,0.1),0 4px 6px -4px rgba(0,0,0,0.1)}
+.shadow-md{box-shadow:0 4px 6px -1px rgba(0,0,0,0.1),0 2px 4px -2px rgba(0,0,0,0.1)}
+.shrink-0{flex-shrink:0}
+@media (min-width:640px){.sm\:items-center{align-items:center}}
+.tabular-nums{font-variant-numeric:tabular-nums}
+.text-2xl{font-size:1.5rem;line-height:2rem}
+.text-4xl{font-size:2.25rem;line-height:2.5rem}
+.text-5xl{font-size:3rem;line-height:1}
+.text-7xl{font-size:4.5rem;line-height:1}
+.text-\[\#23170d\]{color:#23170d}
+.text-\[\#60a5fa\]{color:#60a5fa}
+.text-\[\#6ee787\]{color:#6ee787}
+.text-\[\#93c5fd\]{color:#93c5fd}
+.text-\[\#c77dff\]{color:#c77dff}
+.text-\[\#e865ff\]{color:#e865ff}
+.text-\[\#e9d5ff\]{color:#e9d5ff}
+.text-\[\#f0abfc\]{color:#f0abfc}
+.text-\[\#fb923c\]{color:#fb923c}
+.text-\[\#fbbf24\]{color:#fbbf24}
+.text-\[\#fdba74\]{color:#fdba74}
+.text-\[\#fde047\]{color:#fde047}
+.text-\[\#fecaca\]{color:#fecaca}
+.text-\[\#ff6b6b\]{color:#ff6b6b}
+.text-\[\#fff176\]{color:#fff176}
+.text-\[\#fff176\]\/85{color:rgba(255,241,118,0.85)}
+.text-\[10px\]{font-size:10px}
+.text-\[11px\]{font-size:11px}
+.text-\[7px\]{font-size:7px}
+.text-\[9px\]{font-size:9px}
+.text-base{font-size:1rem;line-height:1.5rem}
+.text-black{color:black}
+.text-center{text-align:center}
+.text-sm{font-size:0.875rem;line-height:1.25rem}
+.text-white{color:white}
+.text-white\/55{color:rgba(255,255,255,0.55)}
+.text-white\/60{color:rgba(255,255,255,0.6)}
+.text-white\/65{color:rgba(255,255,255,0.65)}
+.text-white\/70{color:rgba(255,255,255,0.7)}
+.text-white\/75{color:rgba(255,255,255,0.75)}
+.text-white\/80{color:rgba(255,255,255,0.8)}
+.text-white\/85{color:rgba(255,255,255,0.85)}
+.text-white\/90{color:rgba(255,255,255,0.9)}
+.text-white\/95{color:rgba(255,255,255,0.95)}
+.text-xl{font-size:1.25rem;line-height:1.75rem}
+.text-xs{font-size:0.75rem;line-height:1rem}
+.to-\[\#15803d\]{--tw-to:#15803d}
+.to-\[\#2e1065\]{--tw-to:#2e1065}
+.to-\[\#c026d3\]{--tw-to:#c026d3}
+.top-0{top:0}
+.top-1{top:0.25rem}
+.top-1\/2{top:50%}
+.touch-none{touch-action:none}
+.tracking-wide{letter-spacing:0.025em}
+.tracking-wider{letter-spacing:0.05em}
+.tracking-widest{letter-spacing:0.1em}
+.transition{transition-property:color,background-color,border-color,opacity,transform;transition-duration:150ms;transition-timing-function:cubic-bezier(0.4,0,0.2,1)}
+.transition-transform{transition-property:transform;transition-duration:150ms;transition-timing-function:cubic-bezier(0.4,0,0.2,1)}
+.via-\[\#4c1d95\]{--tw-via:#4c1d95}
+.w-10{width:2.5rem}
+.w-12{width:3rem}
+.w-14{width:3.5rem}
+.w-36{width:9rem}
+.w-4{width:1rem}
+.w-5{width:1.25rem}
+.w-6{width:1.5rem}
+.w-\[94\%\]{width:94%}
+.w-full{width:100%}
+.z-0{z-index:0}
+.z-10{z-index:10}
+.z-20{z-index:20}
+.z-30{z-index:30}
+.z-40{z-index:40}
+.z-\[25\]{z-index:25}
+.z-\[45\]{z-index:45}
+.z-\[50\]{z-index:50}
+  </style>
   <style>
     * {
       box-sizing: border-box;
@@ -35,7 +322,7 @@
       touch-action: manipulation;
     }
 
-    /* 靜態欄數格線（避免動態切換四行時 Tailwind Play CDN 非同步載入造成按鈕直排擠扁遊戲區） */
+    /* 靜態欄數格線（切換四行時不依賴外部 CSS 非同步載入） */
     .lanes-3 {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -217,16 +504,13 @@
         radial-gradient(ellipse 70% 22% at 50% 26%, rgba(196, 172, 92, 0.13) 0%, transparent 70%),
         radial-gradient(ellipse 125% 95% at 50% 42%, #6b5a10 0%, #574706 52%, #382e04 88%, #261e02 100%);
     }
-    /* 暗角＋上下霧氣：壓在殭屍之上、HUD 之下，只吃邊緣不擋視線 */
-    #game-shell::after {
-      content: "";
-      position: absolute; inset: 0; z-index: 15; pointer-events: none;
-      background:
-        linear-gradient(to bottom, rgba(20,16,2,0.35), transparent 14%, transparent 82%, rgba(8,10,4,0.45)),
-        radial-gradient(ellipse 105% 88% at 50% 46%, transparent 62%, rgba(10,8,1,0.42) 100%);
-    }
+    /* 全屏霧氣/暗角覆蓋層已移除（原版沒有）：半透明全屏層壓在移動中的殭屍上，
+       每幀都要與底下畫面重新混合，是與原版的效能差距之一 */
     .zombie-node img { position: relative; z-index: 1; }
     #zombie-layer, #fx-layer { overflow: visible; }
+    /* 隊列滑動只移動整個 zombie-layer 一個合成層（見 applyQueueTransforms），
+       每幀只寫 1 次 transform，不再逐隻寫 14 次、也不逐隻重繪漸層背景 */
+    #zombie-layer { will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 
     /* HUD */
     #score-display {
@@ -296,11 +580,6 @@
         radial-gradient(ellipse 125% 95% at 50% 42%, #4a3806 0%, #3e2e02 55%, #352701 88%, #2b2001 100%);
     }
     #game-shell { border-color: #241a01; }
-    #game-shell::after {
-      background:
-        linear-gradient(to bottom, rgba(24,17,0,0.30), transparent 13%, transparent 84%, rgba(10,8,0,0.40)),
-        radial-gradient(ellipse 105% 88% at 50% 46%, transparent 66%, rgba(16,11,0,0.38) 100%);
-    }
     #score-panel {
       background: linear-gradient(180deg, #353235 0%, #262324 100%);
       border-color: #8a5a20; border-radius: 12px;
@@ -399,14 +678,23 @@
       color: #1a0525 !important; border: 1px solid rgba(255,255,255,0.35) !important;
       border-radius: 14px !important;
     }
+    /* ===== Canvas 試驗版：動態畫面（背景/殭屍/柵欄/按鈕）由單一 Canvas 繪製 =====
+       DOM 只保留 HUD、觸控區與面板；原 SVG 裝飾保留在 DOM 供預渲染取圖，但不顯示、不參與合成 */
+    #game-canvas { position:absolute; inset:0; width:100%; height:100%; z-index:1; display:block; pointer-events:none; }
+    #game-shell > svg, #zombie-layer, #fx-layer, #bottom-fence-bg, #bottom-pumpkin-bg { visibility:hidden !important; }
+    .shoot-btn > svg { visibility:hidden !important; }
+    .shoot-btn::before { display:none !important; }
+    #bottom-bar { background:transparent !important; }
   </style>
 </head>
 <body class="flex items-center justify-center">
   <!-- 手機直螢幕主容器 -->
   <div id="game-shell" class="relative w-full max-w-[460px] h-[100dvh] graveyard-bg overflow-hidden flex flex-col shadow-2xl border-x border-[#2b2205]" style="touch-action:manipulation;">
 
-    <!-- 上方枯枝與蜘蛛網背景裝飾（灰色粗枝從兩角伸入、雙網、垂釣蜘蛛） -->
-    <svg class="absolute top-0 left-0 w-full h-52 pointer-events-none z-0" viewBox="0 0 400 200" preserveAspectRatio="xMidYMin slice">
+    <canvas id="game-canvas" aria-hidden="true"></canvas>
+
+    <!-- 上方枯枝與蜘蛛網背景裝飾（Canvas 版僅供預渲染取圖，不直接顯示） -->
+    <svg id="top-deco-svg" class="absolute top-0 left-0 w-full h-52 pointer-events-none z-0" viewBox="0 0 400 200" preserveAspectRatio="xMidYMin slice">
       <!-- 米白蜘蛛網（放射線＋同心弧，掛在枝椏間） -->
       <g stroke="rgba(245,245,240,0.8)" stroke-width="1" fill="none">
         <path d="M-6 6 L64 62 M-6 44 L64 62 M22 -6 L64 62 M64 -6 L64 62 M108 -6 L64 62 M118 34 L64 62"/>
@@ -1303,26 +1591,29 @@
       }
     }
 
+    let audioResumePending = false;
     function getAudioCtx() {
       try {
         if (!audioCtx) {
           const AC = window.AudioContext || window.webkitAudioContext;
           if (AC) {
             audioCtx = new AC();
-            // 主輸出加壓縮器，連打疊加也不爆音失真
-            const comp = audioCtx.createDynamicsCompressor();
-            comp.threshold.value = -18; comp.ratio.value = 8;
-            comp.attack.value = 0.002; comp.release.value = 0.12;
+            // 不用 DynamicsCompressor：它常駐處理每一取樣，在手機上是持續負擔；
+            // 槍聲峰值 0.15、配樂音量已壓低，直接用 gain 就不會爆音
             masterGain = audioCtx.createGain();
             masterGain.gain.value = 0.9;
-            masterGain.connect(comp); comp.connect(audioCtx.destination);
+            masterGain.connect(audioCtx.destination);
             sfxGain = audioCtx.createGain(); sfxGain.gain.value = 0.8; sfxGain.connect(masterGain);
             musicGain = audioCtx.createGain(); musicGain.gain.value = 0.55; musicGain.connect(masterGain);
             buildAudioBuffers(audioCtx);
           }
         }
-        if (audioCtx && audioCtx.state === "suspended") {
-          audioCtx.resume().catch(() => {});
+        // resume 只在未進行中時呼叫，避免連打每槍都丟一個 promise 進來
+        if (audioCtx && audioCtx.state === "suspended" && !audioResumePending) {
+          audioResumePending = true;
+          audioCtx.resume()
+            .catch(() => {})
+            .finally(() => { audioResumePending = false; });
         }
       } catch {
         return null;
@@ -1332,8 +1623,9 @@
 
     function playBufferSound(buffer) {
       if (!sfxOn || activeVoices >= MAX_VOICES) return false;
-      const ctx = getAudioCtx();
-      if (!ctx || !buffer) return false;
+      // 只用已解鎖的 ctx，不在連打熱路徑裡建立/resume AudioContext
+      const ctx = audioCtx;
+      if (!ctx || ctx.state !== "running" || !buffer) return false;
       try {
         const src = ctx.createBufferSource();
         src.buffer = buffer;
@@ -1366,92 +1658,115 @@
                     392,493.88,587.33,0, 783.99,587.33,493.88,0,
                     659.25,0,415.30,493.88, 659.25,830.61,987.77,0];
     const PAD_CHORDS = [[220,261.63,329.63],[174.61,220,261.63],[196,246.94,293.66],[164.81,207.65,246.94]];
-    let musicTimer = null, musicStep = 0, nextStepTime = 0;
+    // 配樂輕量化：整段 4 小節先用 OfflineAudioContext 預渲染成一段 loop buffer，
+    // 播放時只剩 1 個 BufferSource。舊版每 120ms 排程、每秒建立約 48 個
+    // 振盪器/濾波器/gain 節點，是手機上卡頓主因之一；曲子本身完全不變。
+    let musicBuffer = null, musicSource = null, musicRendering = false, musicWanted = false;
 
-    function scheduleTone(freq, time, dur, type, peak) {
-      const osc = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
+    function scheduleTone(ctx, dest, freq, time, dur, type, peak) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
       osc.type = type; osc.frequency.value = freq;
       g.gain.setValueAtTime(0.0001, time);
       g.gain.exponentialRampToValueAtTime(peak, time + 0.015);
       g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
-      osc.connect(g); g.connect(musicGain);
-      osc.onended = () => { try { osc.disconnect(); g.disconnect(); } catch {} };
+      osc.connect(g); g.connect(dest);
       osc.start(time); osc.stop(time + dur + 0.05);
     }
 
     // 合成鼓組：底鼓（音高下掃）、小鼓/踩鑔（噪聲＋濾波）
-    let drumNoiseBuffer = null;
-    function getDrumNoise() {
-      if (!drumNoiseBuffer) {
-        const sr = audioCtx.sampleRate;
-        drumNoiseBuffer = audioCtx.createBuffer(1, Math.round(sr * 0.3), sr);
-        const d = drumNoiseBuffer.getChannelData(0);
-        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-      }
-      return drumNoiseBuffer;
+    function makeDrumNoise(ctx) {
+      const sr = ctx.sampleRate;
+      const buf = ctx.createBuffer(1, Math.round(sr * 0.3), sr);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      return buf;
     }
-    function scheduleKick(time) {
-      const osc = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
+    function scheduleKick(ctx, dest, time) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
       osc.type = "sine";
       osc.frequency.setValueAtTime(150, time);
       osc.frequency.exponentialRampToValueAtTime(48, time + 0.11);
       g.gain.setValueAtTime(0.16, time);
       g.gain.exponentialRampToValueAtTime(0.0001, time + 0.16);
-      osc.connect(g); g.connect(musicGain);
-      osc.onended = () => { try { osc.disconnect(); g.disconnect(); } catch {} };
+      osc.connect(g); g.connect(dest);
       osc.start(time); osc.stop(time + 0.2);
     }
-    function scheduleNoiseHit(time, dur, filterType, freq, peak) {
-      const src = audioCtx.createBufferSource();
-      src.buffer = getDrumNoise();
-      const filter = audioCtx.createBiquadFilter();
+    function scheduleNoiseHit(ctx, dest, noiseBuf, time, dur, filterType, freq, peak) {
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      const filter = ctx.createBiquadFilter();
       filter.type = filterType; filter.frequency.value = freq;
-      const g = audioCtx.createGain();
+      const g = ctx.createGain();
       g.gain.setValueAtTime(peak, time);
       g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
-      src.connect(filter); filter.connect(g); g.connect(musicGain);
-      src.onended = () => { try { src.disconnect(); filter.disconnect(); g.disconnect(); } catch {} };
+      src.connect(filter); filter.connect(g); g.connect(dest);
       src.start(time); src.stop(time + dur + 0.02);
     }
 
-    function musicScheduler() {
-      if (!audioCtx) return;
-      while (nextStepTime < audioCtx.currentTime + 0.35) {
-        const step = musicStep % 32;
-        const beat = step % 8; // 小節內位置（八分音符）
-        const bass = BASS_LINE[step], mel = MELODY[step];
-        // 鼓組：底鼓四四拍（每拍）＋切分、小鼓在 2/4 拍、踩鑔每八分（反拍開鑔）
-        if (beat % 2 === 0) scheduleKick(nextStepTime);
-        if (beat === 6 && step >= 24) scheduleKick(nextStepTime); // 最後小節加切分底鼓
-        if (beat === 2 || beat === 6) scheduleNoiseHit(nextStepTime, 0.13, "bandpass", 1800, 0.075);
-        scheduleNoiseHit(nextStepTime, beat % 2 === 1 ? 0.09 : 0.035, "highpass", 7500, beat % 2 === 1 ? 0.028 : 0.016);
-        if (bass) {
-          scheduleTone(bass, nextStepTime, STEP_SEC * 0.95, "triangle", 0.070);
-          scheduleTone(bass, nextStepTime, STEP_SEC * 0.95, "sawtooth", 0.018);
+    function renderMusicLoop() {
+      const OfflineAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!OfflineAC || musicBuffer || musicRendering) return;
+      musicRendering = true;
+      try {
+        const sr = 44100;
+        const loopSec = STEP_SEC * 32;
+        const off = new OfflineAC(1, Math.ceil(sr * loopSec), sr);
+        const noiseBuf = makeDrumNoise(off);
+        for (let step = 0; step < 32; step++) {
+          const t = step * STEP_SEC;
+          const beat = step % 8; // 小節內位置（八分音符）
+          const bass = BASS_LINE[step], mel = MELODY[step];
+          // 鼓組：底鼓四四拍（每拍）＋切分、小鼓在 2/4 拍、踩鑔每八分（反拍開鑔）
+          if (beat % 2 === 0) scheduleKick(off, off.destination, t);
+          if (beat === 6 && step >= 24) scheduleKick(off, off.destination, t); // 最後小節加切分底鼓
+          if (beat === 2 || beat === 6) scheduleNoiseHit(off, off.destination, noiseBuf, t, 0.13, "bandpass", 1800, 0.075);
+          scheduleNoiseHit(off, off.destination, noiseBuf, t, beat % 2 === 1 ? 0.09 : 0.035, "highpass", 7500, beat % 2 === 1 ? 0.028 : 0.016);
+          if (bass) {
+            scheduleTone(off, off.destination, bass, t, STEP_SEC * 0.95, "triangle", 0.070);
+            scheduleTone(off, off.destination, bass, t, STEP_SEC * 0.95, "sawtooth", 0.018);
+          }
+          if (mel) scheduleTone(off, off.destination, mel, t, STEP_SEC * 1.6, "square", 0.020);
+          if (step % 8 === 0) {
+            for (const f of PAD_CHORDS[(step / 8) | 0]) scheduleTone(off, off.destination, f, t, STEP_SEC * 8, "sine", 0.010);
+          }
         }
-        if (mel) scheduleTone(mel, nextStepTime, STEP_SEC * 1.6, "square", 0.020);
-        if (step % 8 === 0) {
-          for (const f of PAD_CHORDS[(step / 8) | 0]) scheduleTone(f, nextStepTime, STEP_SEC * 8, "sine", 0.010);
-        }
-        nextStepTime += STEP_SEC;
-        musicStep += 1;
+        off.startRendering().then((buf) => {
+          musicBuffer = buf;
+          musicRendering = false;
+          if (musicWanted && musicOn) startMusic();
+        }).catch(() => { musicRendering = false; });
+      } catch {
+        musicRendering = false;
       }
     }
 
     function startMusic() {
-      if (!musicOn || musicTimer) return;
+      if (!musicOn || musicSource) return;
+      musicWanted = true;
       const ctx = getAudioCtx();
       if (!ctx) return;
-      musicStep = 0;
-      nextStepTime = ctx.currentTime + 0.06;
-      musicScheduler();
-      musicTimer = setInterval(musicScheduler, 120);
+      if (!musicBuffer) { renderMusicLoop(); return; } // 渲染完會自動接著播
+      try {
+        const src = ctx.createBufferSource();
+        src.buffer = musicBuffer;
+        src.loop = true;
+        src.connect(musicGain || ctx.destination);
+        src.start();
+        musicSource = src;
+      } catch {
+        musicSource = null;
+      }
     }
 
     function stopMusic() {
-      if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+      musicWanted = false;
+      if (musicSource) {
+        try { musicSource.stop(); } catch {}
+        try { musicSource.disconnect(); } catch {}
+        musicSource = null;
+      }
     }
 
     function refreshAudioToggleUI() {
@@ -1461,8 +1776,23 @@
       if (sb) { sb.textContent = sfxOn ? "🔊 音效：開" : "🔊 音效：關"; sb.setAttribute("aria-pressed", String(sfxOn)); sb.style.opacity = sfxOn ? "1" : "0.55"; }
     }
 
-    // 第一次互動後才啟動（瀏覽器自動播放限制）；開關切換與偏好記憶
-    document.addEventListener("pointerdown", () => { if (musicOn) startMusic(); }, { passive: true });
+    // 第一次互動後才啟動（瀏覽器自動播放限制）；解鎖完就移除監聽，
+    // 連打時不再每下都跑這段。開關切換與偏好記憶不變。
+    function unlockAudioOnce() {
+      document.removeEventListener("pointerdown", unlockAudioOnce);
+      getAudioCtx();
+      if (musicOn) startMusic();
+    }
+    document.addEventListener("pointerdown", unlockAudioOnce, { passive: true });
+    // 切到背景就暫停整個音訊圖，回前景再恢復，避免背景持續耗電/佔資源
+    document.addEventListener("visibilitychange", () => {
+      if (!audioCtx) return;
+      if (document.hidden) {
+        if (audioCtx.state === "running") audioCtx.suspend().catch(() => {});
+      } else if (musicOn || sfxOn) {
+        getAudioCtx();
+      }
+    });
     document.addEventListener("DOMContentLoaded", () => {
       refreshAudioToggleUI();
       const mb = document.getElementById("music-toggle-btn");
@@ -1476,6 +1806,7 @@
       if (sb) sb.addEventListener("click", () => {
         sfxOn = !sfxOn;
         safeSetStorage(SFX_ON_KEY, sfxOn ? "1" : "0");
+        if (sfxOn) getAudioCtx(); // 開啟當下順便解鎖，之後連打熱路徑不再碰 resume
         refreshAudioToggleUI();
       });
     });
@@ -1518,7 +1849,6 @@
     let queue = [];
     let spawnedCount = 0;
     let missLock = false;
-    let bufferedLane = null; // 按錯鎖定期間記住最後一次按壓，解鎖瞬間立即執行，不吃按鍵
     let nextTailZ = 900;
     let missLockTimerId = null;
     let jumpingItem = null; // 正在彈跳的殭屍 item（彈跳作用在其內層 img）
@@ -1527,10 +1857,14 @@
     // RAF 以臨界阻尼彈簧把 offset 連續收回 0。連打只是 offset 一直累加、
     // 速度隨落後距離自然變快，永不中斷重啟，停打後自然滑到定位。
     let queueAnimOffsetRows = 0;
+    // 累計前進格數（打中 +1）：每隻殭屍的 transform 固定在自己的絕對 row，
+    // zombie-layer 整層以 (advance - offset) * step 位移，每幀只寫 1 次 transform。
+    // advance 累積到門檻就整體 rebase，避免座標無限變大。
+    let queueAdvanceRows = 0;
     let queueAnimVelRowsPerSec = 0; // 速度也連續：打中只加位移、不重置速度，連打成連續滑流
     let queueAnimRafId = null;
     let queueAnimLastMs = 0;
-    const QUEUE_ANIM_OMEGA = 34; // 臨界阻尼彈簧角頻率：單發約 180ms 定位、無過衝
+    const QUEUE_ANIM_OMEGA = 76; // 臨界阻尼彈簧：單發約 62ms 收斂到剩 5%、87ms 到剩 1%（貼近原版 transition 0.08s 的定位速度；56 偏拖、34 更慢）、速度連續且無過衝
     let missCount = 0;
     let totalMissWastedSec = 0;
     let practiceMissWastedSec = 0;
@@ -1673,6 +2007,8 @@
     const targetScoreLabel = document.getElementById("target-score-label");
     const targetCpsLabel = document.getElementById("target-cps-label");
     const laneHitLayerEl = document.getElementById("lane-hit-layer");
+    const bottomBarEl = document.getElementById("bottom-bar");
+    const topDecoSvgEl = document.getElementById("top-deco-svg");
     const bottomFenceBgEl = document.getElementById("bottom-fence-bg");
     const bottomPumpkinBgEl = document.getElementById("bottom-pumpkin-bg");
     const shootButtonsRowEl = document.getElementById("shoot-buttons-row");
@@ -1691,6 +2027,232 @@
     const inviteInput = document.getElementById("invite-input");
     const inviteToggleVis = document.getElementById("invite-toggle-vis");
     const inviteErrorEl = document.getElementById("invite-error");
+
+
+    // ---------- Canvas 試驗版繪製層 ----------
+    // 效能紀律：單一 Canvas、DPR 上限 1.5、背景/按鈕/槍口閃光預渲染成離屏圖、
+    // 殭屍 sprite 預先點陣化；每幀只做 drawImage（背景 1 張 + 可見殭屍 + 按鈕），
+    // 不建立 gradient、不使用 shadowBlur、不畫文字、不用 save/restore。
+    // rAF 沿用既有 queueAnim 單迴圈，閒置時完全停止；輸入路徑不讀 layout。
+    const gameCanvasEl = document.getElementById("game-canvas");
+    const gameCtx = gameCanvasEl ? gameCanvasEl.getContext("2d", { alpha: false, desynchronized: true }) : null;
+    let canvasCssW = 0, canvasCssH = 0, canvasDpr = 1;
+    let bgCanvas = null, bgCtx = null, bgGeneration = 0, bgHalloween = null;
+    let buttonSprite = null, muzzleSprite = null;
+    let canvasPlayTop = 0, canvasPlayH = 0, canvasBottomTop = 0, canvasBottomH = 0;
+    let canvasButtonRects = [];
+    let pressedLane = -1, pressedUntilMs = 0;
+    const muzzleFxList = []; // { lane, startMs }，上限 4 個
+
+    function makeOffscreenCanvas(w, h) {
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(w));
+      c.height = Math.max(1, Math.round(h));
+      return c;
+    }
+
+    function svgMarkupToImage(markup, w, h, onload) {
+      const img = new Image();
+      img.onload = () => onload(img);
+      img.onerror = () => {};
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(markup);
+      return img;
+    }
+
+    function serializeSvgEl(el, w, h) {
+      if (!el) return null;
+      const clone = el.cloneNode(true);
+      clone.removeAttribute("class");
+      clone.removeAttribute("style");
+      clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      clone.setAttribute("width", String(Math.max(1, Math.round(w))));
+      clone.setAttribute("height", String(Math.max(1, Math.round(h))));
+      return new XMLSerializer().serializeToString(clone);
+    }
+
+    function buildButtonSprite() {
+      if (buttonSprite) return;
+      // 按鈕圖（含洋紅光暈）只預渲染一次；shoot 文字樣式需內嵌，隔離 SVG 圖片吃不到頁面 CSS
+      const svg = createShootButtonSVG().trim()
+        .replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="248" ')
+        .replace(">", '><style>.shoot-text{font-family:"Arial Black","Impact",sans-serif;font-weight:900;fill:#ffe600;stroke:#000;stroke-width:6.5px;paint-order:stroke fill;letter-spacing:-0.5px}</style>');
+      svgMarkupToImage(svg, 240, 248, (img) => {
+        const c = makeOffscreenCanvas(320, 320);
+        const g = c.getContext("2d");
+        const glow = g.createRadialGradient(160, 160, 20, 160, 160, 155);
+        glow.addColorStop(0, "rgba(205,10,255,0.34)");
+        glow.addColorStop(0.58, "rgba(205,10,255,0.10)");
+        glow.addColorStop(0.74, "rgba(205,10,255,0)");
+        g.fillStyle = glow;
+        g.fillRect(0, 0, 320, 320);
+        g.drawImage(img, 40, 36, 240, 248);
+        buttonSprite = c;
+        drawCanvasFrame(performance.now());
+      });
+    }
+
+    function buildMuzzleSprite() {
+      if (muzzleSprite) return;
+      const c = makeOffscreenCanvas(144, 144);
+      const g = c.getContext("2d");
+      const grad = g.createRadialGradient(72, 72, 4, 72, 72, 72);
+      grad.addColorStop(0, "#fff8b3");
+      grad.addColorStop(0.45, "#f5b700");
+      grad.addColorStop(0.72, "rgba(245,183,0,0)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 144, 144);
+      muzzleSprite = c;
+    }
+
+    function measureCanvasLayout() {
+      if (!shellEl) return;
+      const shellRect = shellEl.getBoundingClientRect();
+      if (playfieldEl) {
+        const r = playfieldEl.getBoundingClientRect();
+        canvasPlayTop = r.top - shellRect.top;
+        canvasPlayH = r.height;
+      }
+      if (bottomBarEl) {
+        const r = bottomBarEl.getBoundingClientRect();
+        canvasBottomTop = r.top - shellRect.top;
+        canvasBottomH = r.height;
+      }
+      canvasButtonRects = Array.from(document.querySelectorAll(".shoot-btn")).map((btn) => {
+        const r = btn.getBoundingClientRect();
+        return { x: r.left - shellRect.left, y: r.top - shellRect.top, w: r.width, h: r.height };
+      });
+    }
+
+    function buildCanvasBackground() {
+      if (!gameCtx || canvasCssW <= 0 || canvasCssH <= 0) return;
+      const gen = ++bgGeneration;
+      bgHalloween = isHalloweenMode();
+      bgCanvas = makeOffscreenCanvas(canvasCssW * canvasDpr, canvasCssH * canvasDpr);
+      bgCtx = bgCanvas.getContext("2d");
+      const g = bgCtx;
+      g.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
+      const halloween = isHalloweenMode();
+      // 底色與斑駁光暈（對應 .graveyard-bg / .halloween-bg，僅預渲染時建立 gradient）
+      const base = g.createRadialGradient(canvasCssW / 2, canvasCssH * 0.42, 40, canvasCssW / 2, canvasCssH * 0.42, canvasCssH * 0.72);
+      if (halloween) {
+        base.addColorStop(0, "#3b1d4a"); base.addColorStop(0.62, "#281332"); base.addColorStop(1, "#160a1c");
+      } else {
+        base.addColorStop(0, "#4a3806"); base.addColorStop(0.55, "#3e2e02"); base.addColorStop(0.88, "#352701"); base.addColorStop(1, "#2b2001");
+      }
+      g.fillStyle = base;
+      g.fillRect(0, 0, canvasCssW, canvasCssH);
+      const blobs = halloween
+        ? [[0.20, 0.18, "rgba(234,88,12,0.38)"], [0.82, 0.28, "rgba(147,51,234,0.42)"], [0.44, 0.74, "rgba(194,65,12,0.34)"]]
+        : [[0.24, 0.34, "rgba(96,74,14,0.20)"], [0.78, 0.62, "rgba(88,68,12,0.18)"], [0.45, 0.82, "rgba(80,62,10,0.16)"]];
+      for (const [fx, fy, color] of blobs) {
+        const rg = g.createRadialGradient(canvasCssW * fx, canvasCssH * fy, 8, canvasCssW * fx, canvasCssH * fy, canvasCssW * 0.62);
+        rg.addColorStop(0, color);
+        rg.addColorStop(0.7, "rgba(0,0,0,0)");
+        g.fillStyle = rg;
+        g.fillRect(0, 0, canvasCssW, canvasCssH);
+      }
+      // 底部漸層（原 #bottom-bar 背景）
+      if (canvasBottomH > 0) {
+        const lg = g.createLinearGradient(0, canvasBottomTop, 0, canvasBottomTop + canvasBottomH);
+        lg.addColorStop(0, "rgba(1,32,14,0)");
+        lg.addColorStop(0.4, "rgba(1,32,14,0.55)");
+        lg.addColorStop(1, "rgba(1,26,11,0.92)");
+        g.fillStyle = lg;
+        g.fillRect(0, canvasBottomTop, canvasCssW, canvasBottomH);
+      }
+      // 枯枝蜘蛛網 + 柵欄/南瓜：序列化既有 SVG 預渲染進背景，之後每幀只是貼圖
+      const decoJobs = [];
+      if (topDecoSvgEl) decoJobs.push({ el: topDecoSvgEl, x: 0, y: 0, w: canvasCssW, h: 208 });
+      if (halloween && bottomPumpkinBgEl) {
+        decoJobs.push({ el: bottomPumpkinBgEl, x: 0, y: canvasBottomTop, w: canvasCssW, h: canvasBottomH });
+      } else if (!halloween && bottomFenceBgEl) {
+        decoJobs.push({ el: bottomFenceBgEl, x: 0, y: canvasCssH - 96, w: canvasCssW, h: 96 });
+      }
+      for (const job of decoJobs) {
+        const markup = serializeSvgEl(job.el, job.w * canvasDpr, job.h * canvasDpr);
+        if (!markup) continue;
+        svgMarkupToImage(markup, job.w, job.h, (img) => {
+          if (gen !== bgGeneration || !bgCtx) return; // 尺寸/模式已變，丟棄舊圖
+          bgCtx.drawImage(img, job.x, job.y, job.w, job.h);
+          drawCanvasFrame(performance.now());
+        });
+      }
+    }
+
+    function resizeCanvas(force = false) {
+      if (!gameCanvasEl || !gameCtx || !shellEl) return;
+      const w = shellEl.clientWidth, h = shellEl.clientHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5); // 上限 1.5：填充率優先，sprite 本身 276px 寬仍夠銳利
+      const changed = force || w !== canvasCssW || h !== canvasCssH || dpr !== canvasDpr;
+      canvasCssW = w; canvasCssH = h; canvasDpr = dpr;
+      if (changed) {
+        gameCanvasEl.width = Math.round(w * dpr);
+        gameCanvasEl.height = Math.round(h * dpr);
+        gameCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        gameCtx.imageSmoothingEnabled = true;
+        gameCtx.imageSmoothingQuality = "high";
+      }
+      measureCanvasLayout();
+      if (changed) buildCanvasBackground();
+      buildButtonSprite();
+      buildMuzzleSprite();
+      drawCanvasFrame(performance.now());
+    }
+
+    function drawCanvasFrame(nowMs) {
+      if (!gameCtx || !bgCanvas || canvasCssW <= 0) return;
+      const ctx = gameCtx;
+      ctx.drawImage(bgCanvas, 0, 0, canvasCssW, canvasCssH);
+      // 殭屍隊列：由尾到頭繪製（前排最後畫、壓在最上層），幾何與 DOM 版完全相同
+      const lanes = getLaneCount();
+      const laneW = canvasCssW / lanes;
+      const playBottom = canvasPlayTop + canvasPlayH;
+      for (let i = queue.length - 1; i >= 0; i--) {
+        const item = queue[i];
+        const entry = item.spriteEntry || getZombieImageEntry(item.palette, item.hasPumpkinHat, item.isBigHead);
+        const sprite = entry.spriteCanvas || (entry.svgImg && entry.svgImg.complete && entry.svgImg.naturalWidth > 0 ? entry.svgImg : null);
+        if (!sprite) continue;
+        const bottomY = playBottom - 4 + cachedImgFootOffset - (i + queueAnimOffsetRows) * cachedStepPx;
+        let drawW = cachedImgBoxW, drawH = cachedImgBoxH;
+        let drawBottom = bottomY;
+        if (item === jumpingItem && jumpAnim) {
+          const p = Math.min(1, Math.max(0, (nowMs - jumpAnim.startMs) / jumpAnim.durationMs));
+          const lift = Math.pow(Math.sin(Math.PI * p), 0.75);
+          const scale = 1 + (jumpAnim.peakScale - 1) * Math.sin(Math.PI * p);
+          drawW = cachedImgBoxW * scale;
+          drawH = cachedImgBoxH * scale;
+          drawBottom = bottomY - jumpAnim.ampPx * lift;
+        }
+        const topY = drawBottom - drawH;
+        if (topY > playBottom + 24 || drawBottom < canvasPlayTop - 160) continue; // 畫面外不畫
+        const cx = laneW * (item.lane + 0.5);
+        ctx.drawImage(sprite, cx - drawW / 2, topY, drawW, drawH);
+      }
+      // 槍口閃光（預渲染 sprite，僅調整透明度與大小）
+      if (muzzleSprite) {
+        for (let i = muzzleFxList.length - 1; i >= 0; i--) {
+          const fx = muzzleFxList[i];
+          const p = (nowMs - fx.startMs) / 140;
+          if (p >= 1) { muzzleFxList.splice(i, 1); continue; }
+          const size = 72 * (0.7 + 0.75 * p);
+          const cx = laneW * (fx.lane + 0.5);
+          const cy = playBottom - (getRowBottomPx(0) + cachedZombieSize * 0.45);
+          ctx.globalAlpha = 0.95 * (1 - p);
+          ctx.drawImage(muzzleSprite, cx - size / 2, cy - size / 2, size, size);
+        }
+        ctx.globalAlpha = 1;
+      }
+      // shoot 按鈕（預渲染 sprite；按壓時微縮，DOM 按鈕僅作觸控區）
+      if (buttonSprite) {
+        for (let lane = 0; lane < canvasButtonRects.length; lane++) {
+          const r = canvasButtonRects[lane];
+          const pressed = lane === pressedLane && nowMs < pressedUntilMs;
+          const scale = pressed ? 0.94 : 1;
+          const w = r.w * 1.333 * scale, h = r.h * 1.290 * scale;
+          ctx.drawImage(buttonSprite, r.x + r.w / 2 - w / 2, r.y + r.h / 2 - h / 2, w, h);
+        }
+      }
+    }
 
     // 延後批次寫入最佳紀錄（避免遊戲中每次點擊同步寫入 localStorage 造成微卡頓）
     function flushPendingStatsStorage() {
@@ -2200,6 +2762,7 @@
       }
       syncJumpDurationCSS();
       syncTargetCpsLabel();
+      if (canvasCssW > 0 && bgHalloween !== isHalloween) { buildCanvasBackground(); drawCanvasFrame(performance.now()); }
     }
 
     function createShootButtonSVG() {
@@ -2225,7 +2788,10 @@
     function bindLaneTrigger(el, lane) {
       el.addEventListener("pointerdown", (e) => {
         e.preventDefault();
+        pressedLane = lane;
+        pressedUntilMs = performance.now() + 110;
         handleShoot(lane);
+        startQueueAnim(); // 確保按壓回饋至少畫一幀（輸入路徑不讀 layout）
       });
     }
 
@@ -2251,7 +2817,7 @@
         shootButtonsRowEl.className = `relative z-10 ${lanesCls} gap-1 place-items-center`;
         shootButtonsRowEl.style.gridTemplateColumns = gridTemplate;
         shootButtonsRowEl.innerHTML = Array.from({ length: lanes }, (_, i) =>
-          `<button class="shoot-btn" data-lane="${i}" aria-label="射擊${labels[i]}">${createShootButtonSVG()}</button>`
+          `<button class="shoot-btn" data-lane="${i}" aria-label="射擊${labels[i]}"></button>`
         ).join("");
       }
 
@@ -2261,6 +2827,8 @@
       document.querySelectorAll(".lane-hit-zone").forEach((zone) => {
         bindLaneTrigger(zone, Number(zone.dataset.lane));
       });
+      measureCanvasLayout();
+      drawCanvasFrame(performance.now());
     }
 
     function applyLiveCoachUI() {
@@ -2505,8 +3073,14 @@
           key,
           svgSrc: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg),
           pngSrc: null,
-          rasterizing: false
+          rasterizing: false,
+          spriteCanvas: null,
+          svgImg: null
         };
+        const preload = new Image();
+        preload.onload = () => drawCanvasFrame(performance.now());
+        preload.src = entry.svgSrc;
+        entry.svgImg = preload;
         zombieImageCache.set(key, entry);
         rasterizeZombieImage(entry);
       }
@@ -2525,18 +3099,14 @@
             canvas.height = 312;
             const ctx = canvas.getContext("2d");
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            entry.spriteCanvas = canvas; // Canvas 版直接貼這張離屏 sprite，不經 PNG 編碼/解碼
             entry.pngSrc = canvas.toDataURL("image/png");
             // 預解碼並保留 Image，避免連打換圖時才解碼/被回收
             const keep = new Image();
             keep.src = entry.pngSrc;
             if (keep.decode) keep.decode().catch(() => {});
             entry.keepImg = keep;
-            // 遊戲進行中不換圖（避免中途解碼卡頓），下次回收到隊尾時自然換上
-            if (zombieLayerEl && state !== "playing") {
-              zombieLayerEl.querySelectorAll(`img[data-zombie-key="${entry.key}"]`).forEach((node) => {
-                if (node.src !== entry.pngSrc) node.src = entry.pngSrc;
-              });
-            }
+            drawCanvasFrame(performance.now());
           } catch {
             // 點陣化失敗就保留 SVG data URL，一樣可玩
           }
@@ -2551,7 +3121,7 @@
 
     // 把節點內的 img 換成指定殭屍的圖（同款不重設 src，避免重解碼）
     function setZombieNodeImage(el, item) {
-      const entry = getZombieImageEntry(item.palette, item.hasPumpkinHat, item.isBigHead);
+      const entry = item.spriteEntry || getZombieImageEntry(item.palette, item.hasPumpkinHat, item.isBigHead);
       let img = el.firstElementChild;
       if (!img || img.tagName !== "IMG") {
         el.innerHTML = "";
@@ -2617,14 +3187,21 @@
       return -(4 + rowIndex * cachedStepPx - cachedImgFootOffset);
     }
 
-    // 把目前 offset 套到整條隊列（外層 transform 只負責隊列位移）
+    // 把目前位移套到整條隊列：每隻殭屍的 transform 固定在自己的絕對 row
+    // （item.rowAbs），滑動只移動 zombie-layer 這一個合成層：
+    // translateY = (advance - offset) * step。視覺結果與逐隻位移完全相同
+    // （第 i 隻畫面位置 = rowAbs=advance+i 的基準位 + 整層位移 - advance 格
+    //  = 第 i+offset 格位置），但每幀只寫 1 次 transform、零逐隻重繪。
     function applyQueueTransforms() {
-      for (let i = 0; i < queue.length; i++) {
-        const el = queue[i].el;
-        if (el) {
-          el.style.transform = `translate3d(-50%, ${getRowTranslateY(i + queueAnimOffsetRows)}px, 0)`;
-        }
-      }
+      // Canvas 版：位移只存在 queueAnimOffsetRows，實際繪製在 queueAnimFrame 結尾統一做一次
+    }
+
+    // advance 累積太久會讓座標變大；整體往回搬一個隊列長度，畫面完全不變
+    function maybeRebaseQueueRows() {
+      if (queueAdvanceRows < 56 || queue.length === 0) return;
+      const shift = queue.length;
+      queueAdvanceRows -= shift;
+      for (const item of queue) item.rowAbs -= shift;
     }
 
     function stopQueueAnim() {
@@ -2633,11 +3210,8 @@
       queueAnimOffsetRows = 0;
       queueAnimVelRowsPerSec = 0;
       jumpAnim = null;
-      if (jumpingItem && jumpingItem.el) {
-        const img = jumpingItem.el.firstElementChild;
-        if (img) img.style.transform = "";
-      }
       jumpingItem = null;
+      drawCanvasFrame(performance.now());
     }
 
     // 單一 RAF 迴圈同時驅動隊列滑動與彈跳；兩者都結束就停，不常駐耗電
@@ -2648,17 +3222,13 @@
       let active = false;
 
       if (queueAnimOffsetRows > 0.0005 || Math.abs(queueAnimVelRowsPerSec) > 0.001) {
-        // 臨界阻尼彈簧（半隱式積分、切小步避免低幀率不穩）：
-        // 位置與速度都連續，連打時只是目標一直前進，畫面滑成一條流
-        let remainSec = dtMs / 1000;
-        while (remainSec > 0) {
-          const h = Math.min(remainSec, 1 / 240);
-          const accel = -QUEUE_ANIM_OMEGA * QUEUE_ANIM_OMEGA * queueAnimOffsetRows
-            - 2 * QUEUE_ANIM_OMEGA * queueAnimVelRowsPerSec;
-          queueAnimVelRowsPerSec += accel * h;
-          queueAnimOffsetRows += queueAnimVelRowsPerSec * h;
-          remainSec -= h;
-        }
+        // 臨界阻尼彈簧解析解（一步到位、任意 dt 穩定，不切小步）：
+        // x(t)=(x0+(v0+ωx0)t)e^-ωt；位置與速度都連續，連打只是目標一直前進
+        const tSec = dtMs / 1000;
+        const decay = Math.exp(-QUEUE_ANIM_OMEGA * tSec);
+        const coeff = queueAnimVelRowsPerSec + QUEUE_ANIM_OMEGA * queueAnimOffsetRows;
+        queueAnimOffsetRows = (queueAnimOffsetRows + coeff * tSec) * decay;
+        queueAnimVelRowsPerSec = (queueAnimVelRowsPerSec - QUEUE_ANIM_OMEGA * coeff * tSec) * decay;
         if (queueAnimOffsetRows <= 0.0005 && Math.abs(queueAnimVelRowsPerSec) <= 0.01) {
           queueAnimOffsetRows = 0;
           queueAnimVelRowsPerSec = 0;
@@ -2667,25 +3237,20 @@
         active = queueAnimOffsetRows > 0 || queueAnimVelRowsPerSec !== 0;
       }
 
-      if (jumpAnim && jumpingItem && jumpingItem.el) {
-        const img = jumpingItem.el.firstElementChild;
+      if (jumpAnim && jumpingItem) {
         const p = (nowMs - jumpAnim.startMs) / jumpAnim.durationMs;
         if (p >= 1) {
-          if (img) img.style.transform = "";
           jumpAnim = null;
           jumpingItem = null;
         } else {
-          // 起跳立刻有感：sin 曲線取 0.75 次方，前段上升更快，總時長不變
-          const lift = Math.pow(Math.sin(Math.PI * Math.min(1, p)), 0.75);
-          const scale = 1 + (jumpAnim.peakScale - 1) * Math.sin(Math.PI * p);
-          if (img) {
-            img.style.transform = `translate3d(0, ${(-jumpAnim.ampPx * lift).toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
-          }
-          active = true;
+          active = true; // 彈跳姿勢在 drawCanvasFrame 依 p 計算，與隊列位移同一幀合成
         }
       } else {
         jumpAnim = null;
       }
+
+      if (muzzleFxList.length > 0 || nowMs < pressedUntilMs) active = true;
+      drawCanvasFrame(nowMs);
 
       if (active) queueAnimRafId = requestAnimationFrame(queueAnimFrame);
     }
@@ -2697,16 +3262,8 @@
     }
 
     function createZombieNode(item, rowIndex, laneCenters = getLaneCenters()) {
-      const el = document.createElement("div");
-      el.className = "zombie-node";
-      el.style.left = laneCenters[item.lane] || laneCenters[0];
-      el.style.width = `${cachedImgBoxW}px`;
-      el.style.height = `${cachedImgBoxH}px`;
-      el.style.transform = `translate3d(-50%, ${getRowTranslateY(rowIndex)}px, 0)`;
-      el.style.zIndex = String(1000 - rowIndex);
-      setZombieNodeImage(el, item);
-      item.el = el;
-      return el;
+      item.el = null; // Canvas 版不建立殭屍 DOM 節點
+      return null;
     }
 
     function disableZombieAnimBriefly() {
@@ -2714,30 +3271,15 @@
     }
 
     function layoutZombieQueue() {
-      if (!zombieLayerEl || queue.length === 0) return;
+      if (queue.length === 0) return;
       updateZombieMetrics();
-      disableZombieAnimBriefly();
-      const laneCenters = getLaneCenters();
-      const wStr = `${cachedImgBoxW}px`;
-      const hStr = `${cachedImgBoxH}px`;
-
       while (queue.length < visiblePoolSize) {
         const nextItem = fillNextZombieData({ id: 0, lane: 0, palette: ZOMBIE_PALETTES[0], hasPumpkinHat: false, isBigHead: false, el: null });
-        const newEl = createZombieNode(nextItem, queue.length, laneCenters);
-        zombieLayerEl.prepend(newEl);
+        nextItem.rowAbs = queueAdvanceRows + queue.length;
         queue.push(nextItem);
       }
-
-      nextTailZ = Math.min(nextTailZ, 1000 - queue.length);
-      for (let i = 0; i < queue.length; i++) {
-        const item = queue[i];
-        const el = item.el;
-        if (!el) continue;
-        el.style.left = laneCenters[item.lane] || laneCenters[0];
-        el.style.width = wStr;
-        el.style.height = hStr;
-        el.style.transform = `translate3d(-50%, ${getRowTranslateY(i + queueAnimOffsetRows)}px, 0)`;
-      }
+      measureCanvasLayout();
+      drawCanvasFrame(performance.now());
     }
 
     // ---------- 殭屍隊列管理 ----------
@@ -2756,32 +3298,25 @@
       target.palette = palette;
       target.hasPumpkinHat = hasPumpkinHat;
       target.isBigHead = isBigHead;
+      target.spriteEntry = getZombieImageEntry(palette, hasPumpkinHat, isBigHead); // 快取引用，每幀不組 key 查表
       spawnedCount += 1;
       return target;
     }
 
     function initQueue() {
-      if (!zombieLayerEl) return;
       stopQueueAnim();
+      queueAdvanceRows = 0;
       spawnedCount = 0;
       updateZombieMetrics();
-      disableZombieAnimBriefly();
-
-      zombieLayerEl.innerHTML = "";
       queue = [];
-      const laneCenters = getLaneCenters();
-      const frag = document.createDocumentFragment();
-
       for (let i = 0; i < visiblePoolSize; i++) {
         const item = fillNextZombieData({ id: 0, lane: 0, palette: ZOMBIE_PALETTES[0], hasPumpkinHat: false, isBigHead: false, el: null });
+        item.rowAbs = i;
         queue.push(item);
       }
-      // 反向插入：最新的在最前面（底層），row 0 在最後面（最前排），完全免去手動改 z-index
-      for (let i = queue.length - 1; i >= 0; i--) {
-        frag.appendChild(createZombieNode(queue[i], i, laneCenters));
-      }
-      zombieLayerEl.appendChild(frag);
       nextTailZ = 1000 - queue.length;
+      measureCanvasLayout();
+      drawCanvasFrame(performance.now());
     }
 
     function applyDemoCPS(cps) {
@@ -2864,14 +3399,9 @@
     }
 
     function spawnMuzzleFX(lane) {
-      if (!fxLayerEl) return;
-      const laneCenters = getLaneCenters();
-      const fx = document.createElement("div");
-      fx.className = "muzzle-fx";
-      fx.style.left = laneCenters[lane] || laneCenters[0];
-      fx.style.bottom = `${getRowBottomPx(0) + cachedZombieSize * 0.45}px`;
-      fxLayerEl.appendChild(fx);
-      setTimeout(() => fx.remove(), 160);
+      if (muzzleFxList.length >= 4) muzzleFxList.shift();
+      muzzleFxList.push({ lane, startMs: performance.now() });
+      startQueueAnim();
     }
 
     function updateHUD() {
@@ -2893,13 +3423,9 @@
         missLockTimerId = null;
       }
       jumpAnim = null;
-      if (jumpingItem && jumpingItem.el) {
-        const img = jumpingItem.el.firstElementChild;
-        if (img) img.style.transform = "";
-      }
       jumpingItem = null;
       missLock = false;
-      bufferedLane = null;
+      drawCanvasFrame(performance.now());
     }
 
     function clearCountdown() {
@@ -3250,22 +3776,23 @@
       if (resultOverlay) resultOverlay.classList.remove("hidden");
     }
 
-    function handleShoot(lane, fromDemo = false, fromBuffer = false) {
+    function handleShoot(lane, fromDemo = false) {
       if (state !== "playing") return;
       if (missLock) {
-        // 鎖定期間的按壓不丟棄：記住最後一次，解鎖瞬間立刻執行，
-        // 不用等彈跳結束再重按一次（原本按壓被吃掉是延遲感主因）
-        if (!fromDemo && lane >= 0 && lane < getLaneCount()) bufferedLane = lane;
+        // 彈跳鎖定期間按的完全不算：直接忽略，不判定、不計分、
+        // 不觸發第二次彈跳，也不在彈跳結束後補執行（使用者指定）
         return;
       }
       if (gameMode === "demo" && !fromDemo) return;
       if (lane < 0 || lane >= getLaneCount() || queue.length === 0) return;
+      pressedLane = lane;
+      pressedUntilMs = performance.now() + 110;
 
       const frontItem = queue[0];
       const targetLane = frontItem.lane;
       // 連打時邏輯隊列已前進、畫面還在滑動（offset 未歸零）：玩家看到的前排
       // 仍是上一隻，此時重按上一隻的欄位是視覺殘影，不判錯、不觸發彈跳。
-      if (!fromDemo && !fromBuffer && lane !== targetLane && lane === lastHitLane
+      if (!fromDemo && lane !== targetLane && lane === lastHitLane
           && queueAnimOffsetRows > 0.3 && performance.now() - lastHitMs < 180) {
         return;
       }
@@ -3286,39 +3813,27 @@
           practiceBuckets[pSec] = (practiceBuckets[pSec] || 0) + 1;
         }
         hitTimestamps.push(now);
+        // 只更新最高 CPS 數字（無 DOM 寫入）；CPS 顯示與教練提示由 100ms 主迴圈
+        // 統一更新，避免連打每下都寫 DOM 文字觸發樣式重算
+        while (hitTimestamps.length > 0 && now - hitTimestamps[0] > 1000) hitTimestamps.shift();
+        if (hitTimestamps.length > sessionMaxCPS) sessionMaxCPS = hitTimestamps.length;
+        if (gameMode !== "demo" && hitTimestamps.length > historyMaxCPS) {
+          historyMaxCPS = hitTimestamps.length;
+          historyMaxCpsDirty = true;
+        }
         updateHUD();
 
-        // 節點回收重用：最前面那隻的節點直接搬到隊尾當新殭屍，
-        // 不刪除/新建 DOM、不 clone SVG；insertBefore 第一個子節點維持
-        // 原本的 z 順序（隊尾在最底層、row 0 在最前排）
-        const recycledEl = frontItem.el;
-        frontItem.el = null;
+        // Canvas 版：純資料回收，不搬 DOM、不換圖；新殭屍 sprite 已預渲染
         queue.shift();
-
-        if (zombieLayerEl) {
-          const nextItem = fillNextZombieData({ id: 0, lane: 0, palette: ZOMBIE_PALETTES[0], hasPumpkinHat: false, isBigHead: false, el: null });
-          const laneCenters = getLaneCenters();
-          if (recycledEl) {
-            // 不搬 DOM、不切 class（避免整層重排與 Tailwind CDN 的 MutationObserver 掃描）：
-            // 只改 z-index 沉到隊尾、瞬移 transform，下一幀恢復 transition
-            nextItem.el = recycledEl;
-            const newLeft = laneCenters[nextItem.lane] || laneCenters[0];
-            if (recycledEl.style.left !== newLeft) recycledEl.style.left = newLeft;
-            recycledEl.style.zIndex = String(nextTailZ--);
-            setZombieNodeImage(recycledEl, nextItem);
-          } else {
-            const newEl = createZombieNode(nextItem, queue.length, laneCenters);
-            zombieLayerEl.prepend(newEl);
-          }
-          queue.push(nextItem);
-        }
-
-        // 邏輯隊列已前進一格；畫面位置先維持原樣（offset +1），
-        // 再由 RAF 連續滑回定位。連打時 offset 累加、速度自然跟上，不頓挫。
+        queueAdvanceRows += 1;
         queueAnimOffsetRows += 1;
+        const nextItem = fillNextZombieData({ id: 0, lane: 0, palette: ZOMBIE_PALETTES[0], hasPumpkinHat: false, isBigHead: false, el: null });
+        nextItem.rowAbs = queueAdvanceRows + queue.length;
+        queue.push(nextItem);
+
         applyQueueTransforms();
+        maybeRebaseQueueRows();
         startQueueAnim();
-        updateCPS();
       } else {
         const missStartMs = performance.now(); // 以按壓當下為彈跳起點，不等後續處理
         playMissSound();
@@ -3326,7 +3841,7 @@
         combo = 0;
 
         const isBigHeadMiss = isHalloweenMode() && Boolean(frontItem.isBigHead);
-        const activeJumpSec = fromBuffer ? 0 : (isBigHeadMiss ? (jumpDurationSec + halloweenExtraJumpSec) : jumpDurationSec); // 緩衝按壓按錯不彈跳、不扣跳動時間
+        const activeJumpSec = isBigHeadMiss ? (jumpDurationSec + halloweenExtraJumpSec) : jumpDurationSec;
         const jumpAmpPx = isBigHeadMiss ? BIG_HEAD_JUMP_AMP_PX : NORMAL_JUMP_AMP_PX;
         const jumpPeakScale = isBigHeadMiss ? BIG_HEAD_JUMP_PEAK_SCALE : NORMAL_JUMP_PEAK_SCALE;
 
@@ -3390,7 +3905,7 @@
           });
         }
 
-        if (!fromBuffer && !missLock && frontItem.el) {
+        if (!missLock) {
           missLock = true;
           jumpingItem = frontItem;
           jumpAnim = {
@@ -3399,26 +3914,14 @@
             ampPx: jumpAmpPx,
             peakScale: jumpPeakScale
           };
-          // 同步先擺出起跳姿勢，不等下一個 RAF 才動（消除觸發延遲感）
-          const jumpImg = frontItem.el.firstElementChild;
-          if (jumpImg) jumpImg.style.transform = `translate3d(0, ${(-jumpAmpPx * 0.22).toFixed(2)}px, 0) scale(${(1 + (jumpPeakScale - 1) * 0.35).toFixed(4)})`;
           if (!queueAnimRafId) { queueAnimLastMs = performance.now(); queueAnimFrame(queueAnimLastMs); }
           missLockTimerId = setTimeout(() => {
             jumpAnim = null;
-            if (jumpingItem && jumpingItem.el) {
-              const img = jumpingItem.el.firstElementChild;
-              if (img) img.style.transform = "";
-            }
             jumpingItem = null;
+            drawCanvasFrame(performance.now());
             missLock = false;
             missLockTimerId = null;
-            if (bufferedLane !== null && state === "playing" && queue.length > 0 && bufferedLane === queue[0].lane) {
-              const laneToFire = bufferedLane;
-              bufferedLane = null;
-              handleShoot(laneToFire, false, true); // 緩衝按壓只在仍正確時執行；已不正確就丟棄，不額外判錯
-            } else {
-              bufferedLane = null;
-            }
+            // 鎖定期間的按壓已全數忽略，解鎖後不補執行任何輸入
           }, Math.max(0, Math.round(activeJumpSec * 1000 - (performance.now() - missStartMs)))); // 自按壓起算恰好跳動時間落地解鎖
         }
       }
@@ -3639,6 +4142,7 @@
     }, 100);
 
     window.addEventListener("resize", () => {
+      resizeCanvas();
       if (state !== "locked" && state !== "home" && queue.length > 0 && !missLock) {
         if (measurePlayfield()) {
           layoutZombieQueue();
@@ -3653,6 +4157,7 @@
 
     if (typeof ResizeObserver !== "undefined" && playfieldEl) {
       const ro = new ResizeObserver(() => {
+        resizeCanvas();
         if (state !== "locked" && state !== "home" && queue.length > 0 && !missLock) {
           if (measurePlayfield()) {
             layoutZombieQueue();
@@ -3679,6 +4184,7 @@
         applyTargetScore(targetScoreGoal);
         applyLiveCoachUI();
         applyModeUI();
+        resizeCanvas(true);
         if (bestEl) bestEl.textContent = String(bestScore);
 
         if (isInviteUnlocked()) {
